@@ -9,6 +9,36 @@ use tracing::warn;
 use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY};
 use winreg::RegKey;
 
+/// Check if Microsoft Gaming Services (required by GDK xgameruntime.dll) is installed/registered.
+pub fn is_gaming_services_installed() -> bool {
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    if hklm
+        .open_subkey_with_flags(
+            r"SYSTEM\CurrentControlSet\Services\GamingServices",
+            KEY_READ | KEY_WOW64_64KEY,
+        )
+        .is_ok()
+    {
+        return true;
+    }
+
+    if let Ok(out) = Command::new("powershell")
+        .creation_flags(0x08000000)
+        .args([
+            "-NoProfile",
+            "-Command",
+            "if (Get-AppxPackage -Name 'Microsoft.GamingServices' -ErrorAction SilentlyContinue) { 'YES' }",
+        ])
+        .output()
+    {
+        if String::from_utf8_lossy(&out.stdout).contains("YES") {
+            return true;
+        }
+    }
+
+    false
+}
+
 /// Check if Windows Developer Mode is enabled.
 pub fn is_developer_mode_enabled() -> bool {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);

@@ -369,10 +369,14 @@ const optionsOverlayScrollbars = ref<OverlayScrollbarsInstance | null>(null)
 
 const effectiveTriggerEl = computed(() => {
 	if (props.searchable && searchTriggerRef.value) {
-		return (searchTriggerRef.value as unknown as { $el: HTMLElement }).$el as HTMLElement
+		const el = (searchTriggerRef.value as unknown as { $el?: unknown }).$el
+		if (el instanceof HTMLElement) {
+			return el
+		}
+		return containerRef.value
 	}
 
-	return triggerRef.value?.element ?? undefined
+	return triggerRef.value?.element ?? containerRef.value
 })
 const outsideClickIgnoreTargets = computed(() => [
 	effectiveTriggerEl,

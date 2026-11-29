@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import {
 	BoxIcon,
-	PlugIcon,
 	CoffeeIcon,
 	GaugeIcon,
-	HeartHandshakeIcon,
 	LanguagesIcon,
 	ModrinthIcon,
 	PaintbrushIcon,
+	PlugIcon,
 	RefreshCwIcon,
 	Settings2Icon,
 	ShieldIcon,
@@ -26,12 +25,11 @@ import {
 } from '@modrinth/ui'
 import { getVersion } from '@tauri-apps/api/app'
 import { platform as getOsPlatform, version as getOsVersion } from '@tauri-apps/plugin-os'
-import { computed, provide, ref, watch } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
 
 import PrivacySettings from '@/components/ui/settings/account/PrivacySettings.vue'
-import BedrockSettings from '@/components/ui/settings/BedrockSettings.vue'
-import KLauncherSettings from '@/components/ui/settings/KLauncherSettings.vue'
 import ProfileSettings from '@/components/ui/settings/account/ProfileSettings.vue'
+import BedrockSettings from '@/components/ui/settings/BedrockSettings.vue'
 import AppearanceSettings from '@/components/ui/settings/display/AppearanceSettings.vue'
 import BehaviorSettings from '@/components/ui/settings/display/BehaviorSettings.vue'
 import FeatureFlagSettings from '@/components/ui/settings/display/FeatureFlagSettings.vue'
@@ -39,6 +37,7 @@ import LanguageSettings from '@/components/ui/settings/display/LanguageSettings.
 import InstancesSyncedSettings from '@/components/ui/settings/instances/InstancesSyncedSettings.vue'
 import JavaSettings from '@/components/ui/settings/instances/JavaSettings.vue'
 import ResourceManagementSettings from '@/components/ui/settings/instances/ResourceManagementSettings.vue'
+import KLauncherSettings from '@/components/ui/settings/KLauncherSettings.vue'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import { get, set } from '@/helpers/settings.ts'
 import {
@@ -269,15 +268,56 @@ defineExpose({ show, showProfile, showFeatureFlags, showSyncedOptions })
 
 const { progress, version: downloadingVersion } = injectAppUpdateDownloadProgress()
 
-const version = await getVersion()
-const osPlatform = getOsPlatform()
-const osVersion = getOsVersion()
-const settings = ref(await get())
+const BASE_MODRINTH_VERSION = '0.19.2'
+
+const version = ref('0.0.44')
+const osPlatform = ref('')
+const rawOsVersion = ref('')
+const formattedOsLabel = computed(() => {
+	const platform = osPlatform.value
+	const raw = rawOsVersion.value
+	if (!platform && !raw) return ''
+	if (platform === 'macos') return `${formatMessage(messages.macos)} ${raw}`
+	if (platform === 'windows') {
+		const match = /^10\.0\.(\d+)/.exec(raw)
+		if (match) {
+			const build = Number(match[1])
+			if (build >= 22000) {
+				return `Windows 11 (${build})`
+			}
+		}
+		return `Windows ${raw}`
+	}
+	return `${platform} ${raw}`
+})
+const settings = ref<Awaited<ReturnType<typeof get>> | null>(null)
+const settingsLoaded = ref(false)
+
+onMounted(async () => {
+	try {
+		osPlatform.value = getOsPlatform()
+		rawOsVersion.value = getOsVersion()
+	} catch (e) {
+		console.warn('Failed to read OS platform/version:', e)
+	}
+	try {
+		version.value = await getVersion()
+	} catch (e) {
+		console.warn('Failed to read app version:', e)
+	}
+	try {
+		settings.value = await get()
+		settingsLoaded.value = true
+	} catch (e) {
+		console.warn('Failed to read app settings:', e)
+	}
+})
 
 watch(
 	settings,
-	async () => {
-		await set(settings.value)
+	async (next) => {
+		if (!settingsLoaded.value || !next) return
+		await set(next)
 	},
 	{ deep: true },
 )
@@ -288,7 +328,9 @@ function devModeCount() {
 		const selectedTab = modal.value ? availableTabs.value[modal.value.selectedTab] : undefined
 
 		appSettings.devMode = !appSettings.devMode
-		settings.value.developer_mode = !!appSettings.devMode
+		if (settings.value) {
+			settings.value.developer_mode = !!appSettings.devMode
+		}
 		devModeCounter.value = 0
 
 		if (modal.value) {
@@ -367,14 +409,15 @@ const messages = defineMessages({
 					>
 						<ModrinthIcon aria-hidden="true" class="w-6 h-6" />
 					</button>
-					<div class="max-w-[200px]">
-						<p class="m-0">
-							{{ formatMessage(messages.appVersion, { version }) }}
+					<div class="max-w-[220px] leading-tight">
+						<p class="m-0 font-medium text-contrast">
+							Bedringh {{ version }}
 						</p>
-						<p class="m-0">
-							<span v-if="osPlatform === 'macos'">{{ formatMessage(messages.macos) }}</span>
-							<span v-else class="capitalize">{{ osPlatform }}</span>
-							{{ osVersion }}
+						<p class="m-0 text-xs text-secondary">
+							Modrinth App {{ BASE_MODRINTH_VERSION }}
+						</p>
+						<p class="m-0 text-xs text-secondary capitalize">
+							{{ formattedOsLabel }}
 						</p>
 					</div>
 				</div>

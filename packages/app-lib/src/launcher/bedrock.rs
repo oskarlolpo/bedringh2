@@ -613,6 +613,12 @@ pub async fn launch_bedrock(context: &InstanceLaunchContext) -> Result<ProcessMe
     };
 
     if let Some(exe_path) = target_exe_path {
+        if install_type.is_gdk() && !crate::api::bedrock_preflight::is_gaming_services_installed() {
+            let msg = "Microsoft Gaming Services не установлен (XGameRuntimeInitialize вернёт 0x80040154 REGDB_E_CLASSNOTREG, и Minecraft Bedrock закроется сразу после запуска). Откройте Настройки → Bedrock → «Download Gaming Services in Store» или выполните: winget install 9MWPM2CQNLHN";
+            crate::state::emit_legacy_log_pub(&instance.id, msg);
+            return Err(ErrorKind::LauncherError(msg.to_string()).into());
+        }
+
         let exe_dir = exe_path.parent().unwrap();
         // Deploy xgameruntime.dll and Store DLL unconditionally for all launches so Gaming Runtime is available
         let xgameruntime_path = exe_dir.join("xgameruntime.dll");

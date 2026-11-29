@@ -2050,7 +2050,7 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 
 <template>
 	<SplashScreen v-if="!stateFailed" ref="splashScreen" data-tauri-drag-region />
-	<div id="teleports"></div>
+	<div id="teleports" class="relative z-[9999]"></div>
 	<AccountSwitchOverlay :show="isSwitchingAccount" />
 	<div
 		v-if="stateInitialized"
@@ -2401,9 +2401,7 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 	<UpdateToPlayModal ref="updateToPlayModal" :show-external-warnings="false" />
 
 	<!-- Modals moved out of app-grid-layout to avoid breaking CSS Grid -->
-	<Suspense>
-		<AppSettingsModal ref="appSettingsModal" />
-	</Suspense>
+	<AppSettingsModal ref="appSettingsModal" />
 	<Suspense>
 		<ModrinthAccountRequiredModal ref="modrinthLoginModal" :request-auth="requestModrinthAuth" />
 	</Suspense>
