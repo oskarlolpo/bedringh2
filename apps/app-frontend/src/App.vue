@@ -90,7 +90,7 @@ import UnknownPackWarningModal from '@/components/ui/install_flow/UnknownPackWar
 import IconEditorModal from '@/components/ui/instance_settings/icon-editor-modal/index.vue'
 import MinecraftAuthErrorModal from '@/components/ui/minecraft-auth-error-modal/MinecraftAuthErrorModal.vue'
 import MinecraftRequiredModal from '@/components/ui/minecraft-required-modal/MinecraftRequiredModal.vue'
-import AppSettingsModal from '@/components/ui/modal/AppSettingsModal.vue'
+import AppSettingsModal from '@/features/settings/app-settings-modal/index.vue'
 import InstallToPlayModal from '@/components/ui/modal/InstallToPlayModal.vue'
 import ModpackAlreadyInstalledModal from '@/components/ui/modal/ModpackAlreadyInstalledModal.vue'
 import ModrinthAccountRequiredModal from '@/components/ui/modal/ModrinthAccountRequiredModal.vue'
@@ -756,6 +756,18 @@ async function setupApp() {
 		toggle_sidebar,
 		sync_theme_across_devices,
 		sync_behavior_across_devices,
+		sync_features_across_devices,
+		show_files_tab_in_instances,
+		show_worlds_tab_in_instances,
+		show_screenshots_tab_in_instances,
+		show_skin_selector_in_sidebar,
+		show_jump_in,
+		always_show_copy_details,
+		refocus_on_game_close,
+		compact_instance_cards,
+		show_play_time,
+		warn_on_unknown_modpacks,
+		skip_non_essential_warnings,
 		developer_mode,
 		feature_flags,
 		pending_update_toast_for_version,
@@ -780,7 +792,20 @@ async function setupApp() {
 	appTheme.advancedRendering = advanced_rendering
 	appTheme.syncAcrossDevices = sync_theme_across_devices
 	appSettings.syncBehaviorAcrossDevices = sync_behavior_across_devices
+	appSettings.syncFeaturesAcrossDevices = sync_features_across_devices ?? true
 	appSettings.hideNametagSkinsPage = hide_nametag_skins_page
+	appSettings.showFilesTabInInstances = show_files_tab_in_instances ?? true
+	appSettings.showWorldsTabInInstances = show_worlds_tab_in_instances ?? true
+	appSettings.showScreenshotsTabInInstances = show_screenshots_tab_in_instances ?? true
+	appSettings.showSkinSelectorInSidebar = show_skin_selector_in_sidebar ?? true
+	appSettings.showJumpIn = show_jump_in ?? true
+	appSettings.alwaysShowCopyDetails = always_show_copy_details ?? false
+	appSettings.refocusOnGameClose = refocus_on_game_close ?? false
+	appSettings.compactInstanceCards = compact_instance_cards ?? false
+	appSettings.showPlayTime = show_play_time ?? true
+	appSettings.warnOnUnknownModpacks = warn_on_unknown_modpacks ?? true
+	appSettings.skipNonEssentialWarnings = skip_non_essential_warnings ?? false
+	appSettings.nativeDecorations = native_decorations
 	appSettings.toggleSidebar = toggle_sidebar
 	appSettings.devMode = developer_mode
 	stateInitialized.value = true
@@ -2096,7 +2121,11 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 			>
 				<CompassIcon />
 			</NavButton>
-			<NavButton v-tooltip.right="formatMessage(appMessages.skinSelectorLabel)" to="/skins">
+			<NavButton
+				v-if="appSettings.showSkinSelectorInSidebar"
+				v-tooltip.right="formatMessage(appMessages.skinSelectorLabel)"
+				to="/skins"
+			>
 				<ShirtIcon />
 			</NavButton>
 			<NavButton

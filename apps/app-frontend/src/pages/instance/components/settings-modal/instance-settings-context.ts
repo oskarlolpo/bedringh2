@@ -1,15 +1,5 @@
-import { createContext } from '@modrinth/ui'
-import type { ComputedRef, Ref } from 'vue'
-
-import type { GameInstance } from '@/helpers/types'
-
-export interface InstanceSettingsContext {
-	instance: ComputedRef<GameInstance>
-	offline?: boolean
-	isMinecraftServer: Ref<boolean>
-	onUnlinked: () => void
-	closeModal?: () => void
-}
-
-export const [injectInstanceSettings, provideInstanceSettings] =
-	createContext<InstanceSettingsContext>('InstanceSettingsModal', 'instanceSettings')
+export {
+	type InstanceSettingsContext,
+	injectInstanceSettings,
+	provideInstanceSettings,
+} from '@/features/instances/settings-modal/instance-settings-context.ts'

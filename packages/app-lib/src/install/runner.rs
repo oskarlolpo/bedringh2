@@ -116,6 +116,23 @@ pub async fn install_pack_to_existing_instance(
     .await
 }
 
+pub async fn bulk_update_content(
+    instance_id: String,
+    updates: Vec<super::model::ContentUpdateSelection>,
+) -> crate::Result<InstallJobSnapshot> {
+    if updates.is_empty() {
+        return Err(crate::ErrorKind::InputError(
+            "no content selected to update".to_string(),
+        )
+        .into());
+    }
+    start(InstallRequest::BulkUpdateContent {
+        instance_id,
+        updates,
+    })
+    .await
+}
+
 pub async fn list_jobs(
     include_finished: bool,
 ) -> crate::Result<Vec<InstallJobSnapshot>> {
@@ -620,7 +637,8 @@ async fn prepare_initial_instance(
         | InstallRequest::InstallPackToExistingInstance {
             instance_id, ..
         }
-        | InstallRequest::UpdateSharedInstance { instance_id, .. } => {
+        | InstallRequest::UpdateSharedInstance { instance_id, .. }
+        | InstallRequest::BulkUpdateContent { instance_id, .. } => {
             prepare_existing_rollback(job_state, state, &instance_id).await?;
         }
     }
@@ -1100,6 +1118,40 @@ async fn run_request(
             .await?;
             finalize_shared_instance_attachment(&instance_id, &data, state)
                 .await?;
+            emit_instance(&instance_id, InstancePayloadType::Edited).await?;
+            Ok(Some(instance_id))
+        }
+        InstallRequest::BulkUpdateContent {
+            instance_id,
+            updates,
+        } => {
+            prepare_existing_rollback(job_state, state, &instance_id).await?;
+            lock_existing_instance(&instance_id, state).await?;
+            update_progress(
+                job_id,
+                job_state,
+                state,
+                InstallPhaseId::ResolvingPack,
+                InstallPhaseDetails::Empty,
+            )
+            .await?;
+            let plan = Box::pin(
+                crate::state::instances::commands::plan_bulk_update_selections(
+                    &instance_id,
+                    &updates,
+                    state,
+                ),
+            )
+            .await?;
+            let reporter =
+                InstallProgressReporter::new(job_id, job_state.clone());
+            crate::state::instances::commands::apply_bulk_update_selections(
+                &instance_id,
+                plan,
+                reporter,
+                state,
+            )
+            .await?;
             emit_instance(&instance_id, InstancePayloadType::Edited).await?;
             Ok(Some(instance_id))
         }

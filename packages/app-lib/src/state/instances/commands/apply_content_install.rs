@@ -464,6 +464,65 @@ pub(crate) async fn add_downloaded_project_version(
     .await
 }
 
+pub(crate) struct ContentOrigin<'a> {
+    pub project_id: &'a str,
+    pub version_id: &'a str,
+}
+
+pub(crate) struct InstallContent<'a> {
+    pub requested_path: &'a str,
+    pub stored_file: &'a crate::state::content_store::StoredFileHandle,
+    pub project_type: ProjectType,
+    pub source_kind: ContentSourceKind,
+    pub origin: Option<ContentOrigin<'a>>,
+    pub enabled_override: Option<bool>,
+    pub previous_path: Option<&'a str>,
+}
+
+pub(crate) async fn install_stored_file(
+    instance_id: &str,
+    request: InstallContent<'_>,
+    state: &State,
+) -> crate::Result<String> {
+    let bytes = io::read(&request.stored_file.path).await?;
+    let file_name = Path::new(request.requested_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| {
+            crate::ErrorKind::InputError(format!(
+                "Invalid requested content path: {}",
+                request.requested_path
+            ))
+        })?
+        .strip_suffix(".disabled")
+        .unwrap_or_else(|| {
+            Path::new(request.requested_path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("")
+        });
+
+    let path = add_project_bytes(
+        instance_id,
+        file_name,
+        Bytes::from(bytes),
+        None,
+        Some(request.project_type),
+        request.source_kind,
+        request.origin.as_ref().map(|o| o.project_id),
+        request.origin.as_ref().map(|o| o.version_id),
+        state,
+    )
+    .await?;
+
+    if request.enabled_override == Some(false) && !path.ends_with(".disabled") {
+        return toggle_disable_project(instance_id, &path, Some(false), state)
+            .await;
+    }
+
+    Ok(path)
+}
+
 pub(crate) async fn add_project_from_path(
     instance_id: &str,
     path: &Path,

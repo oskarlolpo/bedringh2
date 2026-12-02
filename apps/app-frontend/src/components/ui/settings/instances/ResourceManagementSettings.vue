@@ -9,8 +9,10 @@ import {
 	Toggle,
 	useVIntl,
 } from '@modrinth/ui'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import ConfirmModalWrapper from '@/components/ui/modal/ConfirmModalWrapper.vue'
 import { purge_cache_types } from '@/helpers/cache.js'
@@ -24,6 +26,45 @@ const themeStore = useTheming()
 const settings = ref(await get())
 const purgeCacheConfirmModal = ref(null)
 const alwaysShowCopyDetailsFlag = 'always_show_copy_details'
+const exportingDebugInfo = ref(false)
+const exportedDebugPath = ref(null)
+const debugExportProgress = ref(null)
+let unlistenDebugProgress = null
+
+onMounted(async () => {
+	unlistenDebugProgress = await listen('debug_info_export_progress', (event) => {
+		debugExportProgress.value = event.payload
+	})
+})
+
+onBeforeUnmount(() => {
+	unlistenDebugProgress?.()
+})
+
+async function handleExportDebugInfo() {
+	if (exportingDebugInfo.value) return
+	exportingDebugInfo.value = true
+	exportedDebugPath.value = null
+	debugExportProgress.value = null
+	try {
+		const path = await invoke('plugin:utils|export_debug_info', { exportId: 'settings' })
+		if (path) {
+			exportedDebugPath.value = path
+		}
+	} catch (err) {
+		handleError(err)
+	} finally {
+		exportingDebugInfo.value = false
+	}
+}
+
+async function handleCancelDebugExport() {
+	try {
+		await invoke('plugin:utils|cancel_debug_info_export', { exportId: 'settings' })
+	} catch (err) {
+		handleError(err)
+	}
+}
 
 const messages = defineMessages({
 	appDirectoryTitle: {
@@ -156,7 +197,31 @@ async function openDbBackupsFolder() {
 	await showAppDbBackupsFolder().catch(handleError)
 }
 
+const copiedAppDir = ref(false)
+const appDirValidationError = ref(null)
+
+function normalizePath(p) {
+	return String(p || '')
+		.replace(/\\/g, '/')
+		.replace(/\/+$/, '')
+		.toLowerCase()
+}
+
+async function copyAppDirPath() {
+	if (!settings.value?.custom_dir) return
+	try {
+		await navigator.clipboard.writeText(settings.value.custom_dir)
+		copiedAppDir.value = true
+		setTimeout(() => {
+			copiedAppDir.value = false
+		}, 1500)
+	} catch {
+		// ignore clipboard error
+	}
+}
+
 async function findLauncherDir() {
+	appDirValidationError.value = null
 	const newDir = await open({
 		multiple: false,
 		directory: true,
@@ -164,6 +229,22 @@ async function findLauncherDir() {
 	})
 
 	if (newDir) {
+		const currentNorm = normalizePath(settings.value.custom_dir)
+		const targetNorm = normalizePath(newDir)
+		if (currentNorm && targetNorm && currentNorm !== targetNorm) {
+			if (targetNorm.startsWith(`${currentNorm}/`)) {
+				appDirValidationError.value = 'Нельзя выбрать папку внутри текущей директории лаунчера.'
+				return
+			}
+			if (currentNorm.startsWith(`${targetNorm}/`)) {
+				appDirValidationError.value = 'Нельзя выбрать родительскую папку, содержащую текущую директорию лаунчера.'
+				return
+			}
+		}
+		if (/^[a-z]:$/i.test(targetNorm) || targetNorm === '') {
+			appDirValidationError.value = 'Рекомендуется выбрать отдельную папку, а не корень диска.'
+			return
+		}
 		settings.value.custom_dir = newDir
 	}
 }
@@ -172,15 +253,20 @@ async function findLauncherDir() {
 <template>
 	<div class="flex flex-col gap-6">
 		<div class="flex flex-col gap-2.5">
-			<h2 class="m-0 text-lg font-semibold text-contrast">
-				{{ formatMessage(messages.appDirectoryTitle) }}
-			</h2>
+			<div class="flex items-center justify-between gap-2">
+				<h2 class="m-0 text-lg font-semibold text-contrast">
+					{{ formatMessage(messages.appDirectoryTitle) }}
+				</h2>
+				<span v-if="copiedAppDir" class="text-xs font-medium text-green">Путь скопирован!</span>
+			</div>
 			<StyledInput
 				id="appDir"
 				v-model="settings.custom_dir"
+				v-tooltip="copiedAppDir ? 'Скопировано!' : 'Копировать путь'"
 				:icon="BoxIcon"
 				type="text"
-				wrapper-class="w-full"
+				wrapper-class="w-full cursor-pointer"
+				@click="copyAppDirPath"
 			>
 				<template #right>
 					<ButtonStyled circular>
@@ -195,6 +281,9 @@ async function findLauncherDir() {
 					</ButtonStyled>
 				</template>
 			</StyledInput>
+			<p v-if="appDirValidationError" class="m-0 text-xs text-red-400">
+				{{ appDirValidationError }}
+			</p>
 			<p class="m-0 leading-tight text-secondary">
 				{{ formatMessage(messages.appDirectoryDescription) }}
 			</p>
@@ -286,6 +375,36 @@ async function findLauncherDir() {
 			</button>
 			<p class="m-0 leading-tight text-secondary">
 				{{ formatMessage(messages.appDatabaseBackupsDescription) }}
+			</p>
+		</div>
+
+		<div class="flex flex-col gap-2.5">
+			<h2 class="mt-0 m-0 text-lg font-semibold text-contrast">
+				Диагностика (Debug info)
+			</h2>
+			<div class="flex flex-wrap items-center gap-2">
+				<button
+					id="export-debug-info"
+					class="btn min-w-max"
+					:disabled="exportingDebugInfo"
+					@click="handleExportDebugInfo"
+				>
+					<BoxIcon aria-hidden="true" />
+					{{ exportingDebugInfo ? 'Экспорт архива...' : 'Экспорт debug info (ZIP)' }}
+				</button>
+				<button
+					v-if="exportingDebugInfo"
+					class="btn btn-danger min-w-max"
+					@click="handleCancelDebugExport"
+				>
+					Отмена
+				</button>
+			</div>
+			<p v-if="exportedDebugPath" class="m-0 text-xs text-green break-all">
+				Сохранено: {{ exportedDebugPath }}
+			</p>
+			<p class="m-0 leading-tight text-secondary">
+				Собирает логи лаунчера, сборок, конфигурацию среды и обезличенный снапшот БД в ZIP (токены, IP и имя пользователя ОС автоматически скрываются).
 			</p>
 		</div>
 	</div>

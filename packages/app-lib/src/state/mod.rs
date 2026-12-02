@@ -17,6 +17,12 @@ pub use self::instance_types::*;
 
 pub(crate) mod instances;
 pub use self::instances::*;
+pub(crate) use self::instances::{StoredOption, StoredPreference};
+pub(crate) use self::instances::{
+    game_options_sync_is_enabled, load_game_option_preferences,
+    load_game_options_sync_state, load_shared_game_options,
+    shared_game_options_exist,
+};
 
 mod settings;
 pub use self::settings::*;
@@ -41,8 +47,14 @@ pub mod minecraft_skins;
 mod cache;
 pub use self::cache::*;
 
+pub mod content_store;
+pub(crate) mod runtime_cache;
+
 mod friends;
 pub use self::friends::*;
+
+mod synced_options;
+pub(crate) use self::synced_options::SyncedOptions;
 
 mod tunnel;
 pub use self::tunnel::*;
@@ -65,6 +77,7 @@ const MAX_CONCURRENT_INSTALL_JOBS: usize = 3;
 pub struct State {
     /// Information on the location of files used in the launcher
     pub directories: DirectoryInfo,
+    pub content_store: content_store::ContentStore,
 
     /// Semaphore used to limit concurrent network requests and avoid errors
     pub fetch_semaphore: FetchSemaphore,
@@ -81,8 +94,7 @@ pub struct State {
     instance_screenshot_locks: DashMap<String, Arc<Mutex<()>>>,
     /// Serializes shared instance attachment and recipient mutations per instance.
     shared_instance_locks: DashMap<String, Arc<Mutex<()>>>,
-    /// Serializes canonical synced-option mutations and checkpoint updates.
-    synced_options_lock: Mutex<()>,
+    pub(crate) synced_options: SyncedOptions,
 
     /// Discord RPC
     pub discord_rpc: DiscordGuard,
@@ -108,7 +120,7 @@ pub struct State {
 
 impl State {
     pub(crate) async fn lock_synced_options(&self) -> MutexGuard<'_, ()> {
-        self.synced_options_lock.lock().await
+        self.synced_options.lock().await
     }
 
     pub(crate) async fn lock_instance_content(
@@ -166,8 +178,19 @@ impl State {
         {
             tracing::error!("Error recovering interrupted install jobs: {e}");
         }
+        if let Err(e) = state.content_store.recover(None).await {
+            tracing::error!("Error recovering content store: {e}");
+        }
+        if let Err(e) = content_store::migrate(state).await {
+            tracing::error!("Error migrating content store: {e}");
+        }
 
         tokio::task::spawn(async move {
+            crate::api::instance::start_game_locale_indexer(Arc::clone(state));
+            if let Err(error) = content_store::migrate_instance_copies(state).await {
+                tracing::warn!("Content copy migration deferred: {error}");
+            }
+
             instances::watcher::watch_instances_init(
                 &state.file_watcher,
                 &state.directories,
@@ -194,6 +217,24 @@ impl State {
             if let Err(e) = crate::api::instance::migrate_legacy_icons().await {
                 tracing::error!("Error migrating legacy instance icons: {e}");
             }
+
+            if let Err(error) = CachedEntry::purge_long_expired(&state.pool).await {
+                tracing::warn!("Expired cache cleanup deferred: {error}");
+            }
+            if let Err(error) = state.content_store.cleanup(state, false).await {
+                tracing::debug!("Shared content cache cleanup deferred: {error}");
+            }
+
+            let state_for_version_refresh = Arc::clone(&state);
+            tokio::spawn(async move {
+                if let Err(error) = crate::launcher::refresh_installed_version_info(
+                    &state_for_version_refresh,
+                )
+                .await
+                {
+                    tracing::warn!("Failed to refresh version info: {error}");
+                }
+            });
 
             let res = tokio::try_join!(
                 state.discord_rpc.clear_to_default(true),
@@ -249,6 +290,16 @@ impl State {
         app_identifier: String,
     ) -> crate::Result<Arc<Self>> {
         tracing::info!("Connecting to app database");
+        let settings_dir = DirectoryInfo::initial_settings_dir_path(
+            &app_identifier,
+        )
+        .ok_or_else(|| {
+            crate::ErrorKind::FSError(
+                "could not find the application directory".to_string(),
+            )
+        })?;
+        let store_lock =
+            content_store::ContentStore::lock_process(&settings_dir).await?;
         let pool = db::connect(&app_identifier).await?;
 
         legacy_converter::migrate_legacy_data(&pool).await?;
@@ -274,6 +325,12 @@ impl State {
 
         let directories =
             DirectoryInfo::init(settings.custom_dir, &app_identifier).await?;
+        let content_store = content_store::ContentStore::new(
+            &directories,
+            pool.clone(),
+            store_lock,
+        )
+        .await?;
 
         let discord_rpc = DiscordGuard::init()?;
 
@@ -286,6 +343,7 @@ impl State {
 
         Ok(Arc::new(Self {
             directories,
+            content_store,
             fetch_semaphore,
             io_semaphore,
             api_semaphore,
@@ -294,7 +352,7 @@ impl State {
             instance_content_locks: DashMap::new(),
             instance_screenshot_locks: DashMap::new(),
             shared_instance_locks: DashMap::new(),
-            synced_options_lock: Mutex::new(()),
+            synced_options: SyncedOptions::default(),
             discord_rpc,
             process_manager,
             friends_socket,

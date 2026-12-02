@@ -29,10 +29,15 @@ export type FeatureFlag = keyof typeof DEFAULT_FEATURE_FLAGS
 type FeatureFlags = Record<FeatureFlag, boolean>
 
 const syncBehaviorAcrossDevices = ref(false)
+const syncFeaturesAcrossDevices = ref(false)
 const featureFlags = reactive<FeatureFlags>({ ...DEFAULT_FEATURE_FLAGS })
 
 function setBehaviorSyncAcrossDevices(enabled: boolean): void {
 	syncBehaviorAcrossDevices.value = enabled
+}
+
+function setFeaturesSyncAcrossDevices(enabled: boolean): void {
+	syncFeaturesAcrossDevices.value = enabled
 }
 
 function getFeatureFlag(key: FeatureFlag): boolean {
@@ -40,12 +45,33 @@ function getFeatureFlag(key: FeatureFlag): boolean {
 }
 
 const appSettings = reactive({
+	showJumpIn: true,
+	alwaysShowCopyDetails: false,
+	hideInstalledModpacks: false,
+	advancedFiltersCollapsed: true,
+	dismissedPhotosensitivityFilterWarning: false,
+	friendsActiveCollapsed: false,
+	friendsOnlineCollapsed: false,
+	friendsOfflineCollapsed: true,
+	friendsPendingCollapsed: true,
+	refocusOnGameClose: false,
+	compactInstanceCards: false,
+	showPlayTime: true,
+	warnOnUnknownModpacks: true,
+	skipNonEssentialWarnings: false,
 	syncBehaviorAcrossDevices,
+	syncFeaturesAcrossDevices,
 	hideNametagSkinsPage: false,
+	showFilesTabInInstances: true,
+	showWorldsTabInInstances: true,
+	showScreenshotsTabInInstances: true,
+	showSkinSelectorInSidebar: true,
+	nativeDecorations: false,
 	toggleSidebar: false,
 	devMode: false,
 	featureFlags,
 	setBehaviorSyncAcrossDevices,
+	setFeaturesSyncAcrossDevices,
 	getFeatureFlag,
 })
 

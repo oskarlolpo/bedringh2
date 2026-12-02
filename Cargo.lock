@@ -7437,6 +7437,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "pathdiff"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df94ce210e5bc13cb6651479fa48d14f601d9858cfe0467f43ae157023b938d3"
+
+[[package]]
 name = "pem-rfc7468"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11254,6 +11260,7 @@ name = "theseus"
 version = "1.0.0-local"
 dependencies = [
  "aes",
+ "anyhow",
  "ariadne",
  "async-minecraft-ping",
  "async-recursion",
@@ -11303,6 +11310,7 @@ dependencies = [
  "parking_lot",
  "paste",
  "path-util",
+ "pathdiff",
  "phf 0.13.1",
  "png 0.18.1",
  "postcard",
@@ -11314,6 +11322,7 @@ dependencies = [
  "regex",
  "reqwest 0.12.28",
  "rgb",
+ "same-file",
  "serde",
  "serde-binhum",
  "serde_ini",
@@ -11386,6 +11395,7 @@ dependencies = [
  "theseus",
  "thiserror 2.0.19",
  "tokio",
+ "tokio-util",
  "tracing",
  "url",
  "urlencoding",

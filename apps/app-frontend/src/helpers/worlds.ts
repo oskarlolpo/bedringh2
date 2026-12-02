@@ -246,6 +246,31 @@ export function isServerWorld(world: World): world is ServerWorld {
 	return world.type === 'server'
 }
 
+export function getWorldDisplayName(world: {
+	name: string
+	type?: string
+	address?: string
+	path?: string
+}): string {
+	const name = stripMinecraftFormatting(world.name).trim()
+	if (name) {
+		return name
+	}
+	if (world.type === 'server' && world.address) {
+		return world.address
+	}
+	return world.path ?? world.address ?? ''
+}
+
+export function worldNameMatchesQuery(name: string, query: string): boolean {
+	const normalizedQuery = query.trim().toLocaleLowerCase()
+	if (!normalizedQuery) return true
+	return (
+		name.toLocaleLowerCase().includes(normalizedQuery) ||
+		stripMinecraftFormatting(name).toLocaleLowerCase().includes(normalizedQuery)
+	)
+}
+
 const DEFAULT_MINECRAFT_SERVER_PORT = 25565
 
 function parseServerPort(port: string): number | null {

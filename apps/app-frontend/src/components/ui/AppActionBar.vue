@@ -1,16 +1,6 @@
 <template>
 	<div class="flex gap-2 items-center">
-		<div v-if="downloadState.total > 0 || hasActiveLoadingBars" class="relative">
-			<IconButton
-				v-tooltip="downloadToggleLabel"
-				:color="downloadState.hidden > 0 ? 'brand' : undefined"
-				type="quiet"
-				:label="downloadToggleLabel"
-				@click="toggleDownloadNotifications"
-			>
-				<DownloadIcon />
-			</IconButton>
-		</div>
+		<DownloadManager />
 		<div v-if="offline" class="flex items-center gap-1">
 			<UnplugIcon class="text-secondary" />
 			<span class="text-sm text-contrast"> {{ formatMessage(messages.offline) }} </span>
@@ -124,7 +114,6 @@
 
 <script setup lang="ts">
 import {
-	DownloadIcon,
 	DropdownIcon,
 	OnlineIndicatorIcon,
 	StarIcon,
@@ -143,10 +132,11 @@ import {
 } from '@modrinth/ui'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { Dropdown } from 'floating-vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppUpdateButton from '@/components/ui/app-update-button/index.vue'
+import DownloadManager from '@/components/ui/download-manager/index.vue'
 import { useInstallJobNotifications } from '@/composables/browse/install-job-notifications'
 import { useAppEvent } from '@/composables/use-app-event'
 import { trackEvent } from '@/helpers/analytics'
@@ -229,25 +219,6 @@ const messages = defineMessages({
 		defaultMessage: 'Show active downloads',
 	},
 })
-
-const downloadState = computed(() => popupNotificationManager.getDownloadState())
-const downloadToggleLabel = computed(() =>
-	formatMessage(
-		downloadState.value.hidden > 0
-			? messages.showDownloads
-			: downloadState.value.total > 0
-				? messages.hideDownloads
-				: messages.viewActiveDownloads,
-	),
-)
-
-function toggleDownloadNotifications(): void {
-	if (downloadState.value.total > 0) {
-		popupNotificationManager.toggleDownloadNotifications()
-	} else if (hasActiveLoadingBars.value) {
-		openDownloadToast()
-	}
-}
 
 const currentProcesses = ref<RunningProcess[]>([])
 const selectedProcess = ref<RunningProcess | undefined>()
@@ -434,10 +405,6 @@ function buildDownloadItems(): PopupNotificationProgressItem[] {
 	]
 }
 
-const hasActiveLoadingBars = computed(
-	() => currentLoadingBars.value.length > 0 || installJobNotifications.active.value,
-)
-
 function updateNotification(resummon = false): void {
 	syncTerminalNotifications()
 
@@ -567,10 +534,6 @@ await refreshLoadingBars()
 useAppEvent('loading', async () => {
 	await refreshLoadingBars()
 })
-
-function openDownloadToast() {
-	updateNotification(true)
-}
 
 function selectProcess(process: RunningProcess) {
 	selectedProcess.value = process

@@ -3,6 +3,7 @@ import { queryOptions } from '@tanstack/vue-query'
 import { get_project_v3 } from '@/helpers/cache.js'
 import {
 	get as getInstance,
+	get_optimal_jre_key,
 	list as listInstances,
 	list_instance_screenshots,
 	list_screenshot_groups,
@@ -11,6 +12,12 @@ import {
 import { loadInstanceContentData } from '@/helpers/instance-content'
 import { get_by_instance_id } from '@/helpers/process'
 import { refreshWorlds } from '@/helpers/worlds'
+import type { GameInstance } from '@/helpers/types'
+
+type RecommendedJavaInstance = Pick<
+	GameInstance,
+	'id' | 'game_version' | 'loader' | 'loader_version'
+>
 
 export const instanceKeys = {
 	all: ['instances'] as const,
@@ -35,6 +42,14 @@ export const instanceKeys = {
 	sharedUpdatePreview: (instanceId: string, userId: string | null | undefined) =>
 		[...instanceKeys.detail(instanceId), 'shared-update-preview', userId] as const,
 	sharedMembers: (instanceId: string) => ['sharedInstanceUsers', instanceId] as const,
+	recommendedJava: (instance: RecommendedJavaInstance) =>
+		[
+			...instanceKeys.detail(instance.id),
+			'recommended-java',
+			instance.game_version,
+			instance.loader,
+			instance.loader_version ?? null,
+		] as const,
 }
 
 export const screenshotKeys = {
@@ -73,6 +88,18 @@ export function screenshotGroupsQueryOptions() {
 		queryKey: screenshotKeys.groups(),
 		queryFn: list_screenshot_groups,
 		staleTime: 0,
+	})
+}
+
+export function instanceRecommendedJavaQueryOptions(instance: RecommendedJavaInstance) {
+	return queryOptions({
+		queryKey: instanceKeys.recommendedJava(instance),
+		networkMode: 'always',
+		queryFn: async (): Promise<number | null> => {
+			const jre = await get_optimal_jre_key(instance.id)
+			return jre?.parsed_version ?? null
+		},
+		staleTime: Infinity,
 	})
 }
 

@@ -191,6 +191,22 @@ fn instance_matches_targets(
     })
 }
 
+pub(crate) async fn list_pack_content(
+    instance_id: &str,
+    state: &State,
+) -> crate::Result<Vec<ContentItem>> {
+    let items = list_content(instance_id, None, None, state).await?;
+    Ok(items
+        .into_iter()
+        .filter(|item| {
+            matches!(
+                item.project_type,
+                ProjectType::ResourcePack | ProjectType::DataPack
+            )
+        })
+        .collect())
+}
+
 pub(crate) async fn list_content(
     instance_id: &str,
     content_set_id: Option<&str>,
@@ -545,6 +561,7 @@ pub(crate) async fn dependencies_to_content_items(
                 date_added: None,
                 source_kind: None,
                 embedded_metadata: None,
+                synced_pack: None,
             })
         })
         .collect::<Vec<_>>();
@@ -934,6 +951,7 @@ async fn content_files_to_content_items(
                 date_added: modification_times[index].clone(),
                 source_kind: file.source_kind,
                 embedded_metadata: embedded_metadata.get(&file.hash).cloned(),
+                synced_pack: None,
             }
         })
         .collect::<Vec<_>>();

@@ -14,8 +14,9 @@ pub const LAUNCHER_LOGS_FOLDER_NAME: &str = "launcher_logs";
 pub const INSTANCES_FOLDER_NAME: &str = "profiles";
 pub const METADATA_FOLDER_NAME: &str = "meta";
 pub const SYNCED_OPTIONS_FOLDER_NAME: &str = "synced-options";
+pub const STORE_FOLDER_NAME: &str = "store";
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct DirectoryInfo {
     pub settings_dir: PathBuf, // Base settings directory- app database
     pub config_dir: PathBuf, // Base config directory- instances, minecraft downloads, etc. Changeable as a setting.
@@ -69,6 +70,26 @@ impl DirectoryInfo {
     #[inline]
     pub fn metadata_dir(&self) -> PathBuf {
         self.config_dir.join(METADATA_FOLDER_NAME)
+    }
+
+    #[inline]
+    pub fn store_dir(&self) -> PathBuf {
+        self.config_dir.join(STORE_FOLDER_NAME)
+    }
+
+    #[inline]
+    pub fn content_store_dir(&self) -> PathBuf {
+        self.store_dir().join("content")
+    }
+
+    #[inline]
+    pub fn store_staging_dir(&self) -> PathBuf {
+        self.store_dir().join("staging")
+    }
+
+    #[inline]
+    pub fn install_backups_dir(&self) -> PathBuf {
+        self.metadata_dir().join("install_job_backups")
     }
 
     /// Get the Minecraft java versions metadata directory

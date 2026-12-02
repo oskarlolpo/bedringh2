@@ -503,7 +503,7 @@ async fn ensure_instance_content_unlocked(
     Ok(())
 }
 
-fn ensure_metadata_content_unlocked(
+pub(super) fn ensure_metadata_content_unlocked(
     metadata: &crate::state::InstanceMetadata,
 ) -> crate::Result<()> {
     if metadata.quarantined {

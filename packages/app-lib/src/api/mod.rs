@@ -6,6 +6,7 @@ pub mod bedrock_preflight;
 pub mod bedrock_servers;
 pub mod bedrock_worlds;
 pub mod cache;
+pub mod debug_info;
 pub mod friends;
 pub mod handler;
 pub mod instance;
@@ -52,6 +53,7 @@ pub mod prelude {
     pub use crate::{
         State,
         data::*,
+        debug_info,
         event::CommandPayload,
         install, instance, jre, metadata, minecraft_auth, mr_auth,
         onboarding_checklist, pack, process, settings,

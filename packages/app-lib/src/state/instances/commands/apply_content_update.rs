@@ -1,3 +1,7 @@
+use crate::install::{
+    ContentUpdateSelection, InstallPhaseDetails, InstallPhaseId,
+    InstallProgress, InstallProgressReporter,
+};
 use crate::state::instances::{
     ContentEntry, ContentSet, ContentSourceKind, InstanceFile,
     adapters::sqlite::{content_rows, instance_rows},
@@ -18,7 +22,7 @@ use super::apply_content_install::{
 use super::check_content_updates::{ContentUpdate, check_content_updates};
 
 #[derive(Clone, Debug)]
-struct BulkUpdatePlan {
+pub(crate) struct BulkUpdatePlan {
     project_updates: Vec<PlannedProjectUpdate>,
     dependency_additions: Vec<PlannedDependencyInstall>,
 }
@@ -196,6 +200,95 @@ pub(crate) async fn update_all_projects(
     }
 
     Ok(changed)
+}
+
+pub(crate) async fn apply_bulk_update_selections(
+    instance_id: &str,
+    plan: BulkUpdatePlan,
+    reporter: InstallProgressReporter,
+    state: &State,
+) -> crate::Result<()> {
+    let download_total =
+        plan.project_updates.len() + plan.dependency_additions.len();
+    reporter
+        .update(
+            InstallPhaseId::DownloadingContent,
+            Some(InstallProgress {
+                current: 0,
+                total: download_total as u64,
+                secondary: None,
+            }),
+            InstallPhaseDetails::Empty,
+        )
+        .await?;
+
+    let downloads =
+        download_planned_projects(instance_id, &plan, download_total, state)
+            .await?;
+
+    reporter
+        .update(InstallPhaseId::Finalizing, None, InstallPhaseDetails::Empty)
+        .await?;
+
+    for (index, download) in downloads.into_iter().enumerate() {
+        reporter
+            .update(
+                InstallPhaseId::Finalizing,
+                Some(InstallProgress {
+                    current: index as u64,
+                    total: download_total as u64,
+                    secondary: None,
+                }),
+                InstallPhaseDetails::Empty,
+            )
+            .await?;
+
+        match download {
+            DownloadedBulkProject::ProjectUpdate(update, downloaded) => {
+                let mut new_path = add_downloaded_project_version(
+                    instance_id,
+                    downloaded,
+                    ContentSourceKind::Local,
+                    state,
+                )
+                .await?;
+
+                if update.relative_path.ends_with(".disabled") {
+                    new_path = toggle_disable_project(
+                        instance_id,
+                        &new_path,
+                        Some(false),
+                        state,
+                    )
+                    .await?;
+                }
+
+                if new_path != update.relative_path {
+                    rename_project_companion_file(
+                        instance_id,
+                        &update.relative_path,
+                        &new_path,
+                        state,
+                    )
+                    .await?;
+                    remove_project(instance_id, &update.relative_path, state)
+                        .await?;
+                }
+            }
+            DownloadedBulkProject::DependencyAddition(downloaded) => {
+                add_downloaded_project_version(
+                    instance_id,
+                    downloaded,
+                    ContentSourceKind::Local,
+                    state,
+                )
+                .await?;
+            }
+        }
+    }
+
+    let _ = reporter.clear_context().await;
+    Ok(())
 }
 
 async fn download_planned_projects(
@@ -415,6 +508,191 @@ async fn plan_bulk_update(
                 .map(|(_, update_version_id)| update_version_id)
                 .or(project.version_id.as_ref())?;
 
+            versions_by_id.get(target_version_id).cloned()
+        })
+        .collect::<Vec<_>>();
+    let planned_dependencies =
+        dependency_closure(planned_versions, &content_set, state).await?;
+    let dependency_additions = planned_dependencies
+        .values()
+        .filter(|dependency| {
+            !installed_by_project.contains_key(&dependency.project_id)
+        })
+        .map(|dependency| PlannedDependencyInstall {
+            version_id: dependency.version_id.clone(),
+            parent_version_id: dependency.parent_version_id.clone(),
+        })
+        .collect::<Vec<_>>();
+    let project_updates = updates
+        .into_iter()
+        .map(|update| PlannedProjectUpdate {
+            relative_path: update.relative_path,
+            current_version_id: update.current_version_id,
+            update_version_id: update.update_version_id,
+        })
+        .collect::<Vec<_>>();
+
+    Ok(BulkUpdatePlan {
+        project_updates,
+        dependency_additions,
+    })
+}
+
+pub(crate) async fn plan_bulk_update_selections(
+    instance_id: &str,
+    selections: &[ContentUpdateSelection],
+    state: &State,
+) -> crate::Result<BulkUpdatePlan> {
+    let shared_instance_member =
+        is_shared_instance_member(instance_id, state).await?;
+    let updateable_paths = bulk_updateable_project_paths(
+        instance_id,
+        shared_instance_member,
+        state,
+    )
+    .await?;
+    let content_set =
+        content_rows::get_applied_content_set(instance_id, &state.pool)
+            .await?
+            .ok_or_else(|| {
+                crate::ErrorKind::InputError(format!(
+                    "Instance {instance_id} has no applied content set"
+                ))
+            })?;
+    let installed =
+        installed_projects(instance_id, &content_set, state).await?;
+    let updateable_paths = if shared_instance_member {
+        let managed_paths = installed
+            .iter()
+            .filter(|project| project.source_kind.is_shared_instance_managed())
+            .map(|project| project.relative_path.clone())
+            .collect::<HashSet<_>>();
+
+        updateable_paths
+            .into_iter()
+            .filter(|path| !managed_paths.contains(path))
+            .collect::<HashSet<_>>()
+    } else {
+        updateable_paths
+    };
+
+    let mut seen_paths = HashSet::new();
+    let mut updates = Vec::with_capacity(selections.len());
+    let mut project_ids_by_path = HashMap::with_capacity(selections.len());
+    for selection in selections {
+        if !updateable_paths.contains(&selection.project_path)
+            || !seen_paths.insert(&selection.project_path)
+        {
+            return Err(crate::ErrorKind::InputError(
+                "selected content cannot be updated".to_string(),
+            )
+            .into());
+        }
+        let project = installed
+            .iter()
+            .find(|project| project.relative_path == selection.project_path)
+            .ok_or_else(|| {
+                crate::ErrorKind::InputError(
+                    "selected content is no longer installed".to_string(),
+                )
+            })?;
+        let project_id = project.project_id.clone().ok_or_else(|| {
+            crate::ErrorKind::InputError(
+                "selected content has no Modrinth project".to_string(),
+            )
+        })?;
+        let current_version_id =
+            project.version_id.clone().ok_or_else(|| {
+                crate::ErrorKind::InputError(
+                    "selected content has no Modrinth version".to_string(),
+                )
+            })?;
+        project_ids_by_path.insert(selection.project_path.clone(), project_id);
+        updates.push(ContentUpdate {
+            relative_path: selection.project_path.clone(),
+            current_version_id,
+            update_version_id: selection.version_id.clone(),
+        });
+    }
+    if updates.is_empty() {
+        return Ok(BulkUpdatePlan {
+            project_updates: Vec::new(),
+            dependency_additions: Vec::new(),
+        });
+    }
+
+    let installed_by_project = installed
+        .iter()
+        .filter_map(|project| {
+            project
+                .project_id
+                .as_ref()
+                .map(|project_id| (project_id.clone(), project.clone()))
+        })
+        .collect::<HashMap<_, _>>();
+    let updates_by_path = updates
+        .iter()
+        .map(|update| {
+            (
+                update.relative_path.clone(),
+                (
+                    update.current_version_id.clone(),
+                    update.update_version_id.clone(),
+                ),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    let version_ids = installed
+        .iter()
+        .filter(|project| seen_paths.contains(&project.relative_path))
+        .filter_map(|project| project.version_id.clone())
+        .chain(
+            updates
+                .iter()
+                .map(|update| update.update_version_id.clone()),
+        )
+        .collect::<HashSet<_>>();
+    let version_id_refs =
+        version_ids.iter().map(|id| id.as_str()).collect::<Vec<_>>();
+    let versions = CachedEntry::get_version_many(
+        &version_id_refs,
+        Some(CacheBehaviour::MustRevalidate),
+        &state.pool,
+        &state.api_semaphore,
+    )
+    .await?;
+    let versions_by_id = versions
+        .into_iter()
+        .map(|version| (version.id.clone(), version))
+        .collect::<HashMap<_, _>>();
+    for update in &updates {
+        let version = versions_by_id.get(&update.update_version_id).ok_or_else(
+            || {
+                crate::ErrorKind::InputError(
+                    "update version no longer exists".to_string(),
+                )
+            },
+        )?;
+        if project_ids_by_path
+            .get(&update.relative_path)
+            .is_some_and(|project_id| &version.project_id != project_id)
+        {
+            return Err(crate::ErrorKind::InputError(
+                "cannot update content to a different Modrinth project"
+                    .to_string(),
+            )
+            .into());
+        }
+    }
+    let planned_versions = installed
+        .iter()
+        .filter(|project| project.enabled)
+        .filter(|project| seen_paths.contains(&project.relative_path))
+        .filter_map(|project| {
+            let target_version_id = updates_by_path
+                .get(&project.relative_path)
+                .map(|(_, update_version_id)| update_version_id)
+                .or(project.version_id.as_ref())?;
             versions_by_id.get(target_version_id).cloned()
         })
         .collect::<Vec<_>>();

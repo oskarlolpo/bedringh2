@@ -144,7 +144,6 @@ import {
 } from '@/helpers/install'
 import {
 	get_full_path,
-	get_global_synced_options,
 	getInstanceIconUrl,
 	kill,
 	refresh_content_updates,
@@ -161,7 +160,7 @@ import { injectServerInstall } from '@/providers/server-install'
 
 import InstanceAdmonitions from './components/admonitions/index.vue'
 import InstancePageHeader from './components/page-header/index.vue'
-import InstanceSettingsModal from './components/settings-modal/index.vue'
+import InstanceSettingsModal from '@/features/instances/settings-modal/index.vue'
 import { provideInstancePage } from './instance-context'
 import {
 	instanceContentQueryOptions,
@@ -237,10 +236,6 @@ useQuery(
 	})),
 )
 const instance = computed(() => instanceQuery.data.value)
-const globalSyncedOptionsQuery = useQuery({
-	queryKey: ['global-synced-options'],
-	queryFn: get_global_synced_options,
-})
 useQuery(
 	computed(() => ({
 		queryKey: instanceKeys.contentUpdateCheck(instanceId.value),
@@ -492,7 +487,7 @@ const tabs = computed(() => {
 		},
 	]
 
-	if (instance.value?.visible_tabs.files !== false) {
+	if (appSettings.showFilesTabInInstances && instance.value?.visible_tabs.files !== false) {
 		instanceTabs.push({
 			label: formatMessage(messages.filesTab),
 			href: `${basePath.value}/files`,
@@ -500,8 +495,10 @@ const tabs = computed(() => {
 		})
 	}
 
-	const screenshotsGloballyAvailable = globalSyncedOptionsQuery.data.value?.screenshots === true
-	if (!screenshotsGloballyAvailable || instance.value?.visible_tabs.screenshots !== false) {
+	if (
+		appSettings.showScreenshotsTabInInstances &&
+		instance.value?.visible_tabs.screenshots !== false
+	) {
 		instanceTabs.push({
 			label: formatMessage(messages.screenshotsTab),
 			href: `${basePath.value}/screenshots`,
@@ -509,7 +506,10 @@ const tabs = computed(() => {
 		})
 	}
 
-	if (instance.value?.visible_tabs.worlds !== false) {
+	if (
+		(isBedrock.value || appSettings.showWorldsTabInInstances) &&
+		instance.value?.visible_tabs.worlds !== false
+	) {
 		instanceTabs.push({
 			label: formatMessage(messages.worldsTab),
 			href: `${basePath.value}/worlds`,

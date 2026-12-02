@@ -49,8 +49,14 @@ pub enum ErrorKind {
     #[error("{0:?}")]
     Any(eyre::Report),
 
+    #[error("pack sync inputs changed during preparation")]
+    PackSyncChanged,
+
     #[error("Filesystem error: {0}")]
     FSError(String),
+
+    #[error("Content store error: {0}")]
+    ContentStoreError(String),
 
     #[error("Serialization error (INI): {0}")]
     INIError(#[from] serde_ini::de::Error),
@@ -221,6 +227,34 @@ pub enum ErrorKind {
 
     #[error("Discord IPC error: {0}")]
     DiscordRichPresenceError(#[from] discord_rich_presence::error::Error),
+
+    #[error("zip error: {0}")]
+    StdZipError(#[from] zip::result::ZipError),
+
+    #[error("{0}")]
+    InvalidPack(InvalidPack),
+}
+
+#[derive(Debug, derive_more::Display)]
+pub enum InvalidPack {
+    #[display("only resource packs and data packs can be synced")]
+    UnsupportedType,
+    #[display("data pack syncing is currently disabled")]
+    DataPacksDisabled,
+    #[display("invalid pack file path")]
+    InvalidPath,
+    #[display("the pack is not registered")]
+    NotRegistered,
+    #[display("the pack's compatibility could not be verified")]
+    UnverifiedCompatibility,
+    #[display("choose a valid pack zip file")]
+    NotZip,
+    #[display("choose a pack zip containing pack.mcmeta")]
+    MissingMetadata,
+    #[display("the pack metadata is too large")]
+    MetadataTooLarge,
+    #[display("this file is not a pack of the selected type")]
+    WrongType,
 }
 
 fn format_seconds(seconds: u64) -> String {
@@ -283,6 +317,24 @@ impl From<eyre::Report> for Error {
             source: error.in_current_span(),
         }
     }
+}
+
+impl From<anyhow::Error> for Error {
+    fn from(value: anyhow::Error) -> Self {
+        let error = Arc::new(ErrorKind::Any(eyre::eyre!("{value:?}")));
+
+        Self {
+            raw: error.clone(),
+            source: error.in_current_span(),
+        }
+    }
+}
+
+#[macro_export]
+macro_rules! bail {
+    ($err:expr $(,)?) => {
+        return Err($crate::Error::from($err))
+    };
 }
 
 impl ErrorKind {

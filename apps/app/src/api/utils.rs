@@ -1,19 +1,36 @@
 use serde::{Deserialize, Serialize};
-use tauri::Runtime;
+use tauri::{Emitter, Manager, Runtime};
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use theseus::{
     handler,
-    prelude::{CommandPayload, DirectoryInfo, app_db_backup_dir},
+    prelude::{
+        CommandPayload, DirectoryInfo, app_db_backup_dir,
+        debug_info::{DebugInfoExportProgress, export_debug_info as run_debug_info_export},
+    },
 };
 
 use crate::api::{Result, TheseusSerializableError};
 use dashmap::DashMap;
 use std::path::{Path, PathBuf};
 use theseus::prelude::canonicalize;
+use tokio_util::sync::CancellationToken;
 use url::Url;
+
+pub struct DebugInfoExports(DashMap<String, CancellationToken>);
+
+impl Default for DebugInfoExports {
+    fn default() -> Self {
+        Self(DashMap::new())
+    }
+}
 
 pub fn init<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("utils")
+        .setup(|app, _api| {
+            app.manage(DebugInfoExports::default());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_os,
             is_network_metered,
@@ -24,6 +41,8 @@ pub fn init<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
             show_app_db_backups_folder,
             progress_bars_list,
             get_opening_command,
+            export_debug_info,
+            cancel_debug_info_export,
         ])
         .build()
 }
@@ -203,4 +222,63 @@ pub(crate) fn tauri_convert_file_src(path: &Path) -> Result<Url> {
     let encoded = urlencoding::encode(&path);
 
     Ok(theseus_try!(Url::parse(&format!("{BASE}{encoded}"))))
+}
+
+#[tauri::command]
+pub async fn export_debug_info<R: Runtime>(
+    app: tauri::AppHandle<R>,
+    exports: tauri::State<'_, DebugInfoExports>,
+    export_id: Option<String>,
+) -> Result<Option<String>> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_file_name("bedringh-debug-info.zip")
+        .add_filter("ZIP archive", &["zip"])
+        .save_file(move |file_path| {
+            let _ = tx.send(file_path.and_then(|p| p.into_path().ok()));
+        });
+
+    let Some(export_path) = rx.await.ok().flatten() else {
+        return Ok(None);
+    };
+
+    let id = export_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let cancel = CancellationToken::new();
+    exports.0.insert(id.clone(), cancel.clone());
+
+    let app_handle = app.clone();
+    let export_result = run_debug_info_export(
+        export_path.clone(),
+        cancel,
+        move |progress: DebugInfoExportProgress| {
+            let _ = app_handle.emit("debug_info_export_progress", progress);
+        },
+    )
+    .await;
+
+    exports.0.remove(&id);
+
+    match export_result {
+        Ok(true) => Ok(Some(export_path.to_string_lossy().into_owned())),
+        Ok(false) => Ok(None),
+        Err(err) => Err(err.into()),
+    }
+}
+
+#[tauri::command]
+pub async fn cancel_debug_info_export(
+    exports: tauri::State<'_, DebugInfoExports>,
+    export_id: Option<String>,
+) -> Result<()> {
+    if let Some(id) = export_id {
+        if let Some(token) = exports.0.get(&id) {
+            token.cancel();
+        }
+    } else {
+        for entry in &exports.0 {
+            entry.value().cancel();
+        }
+    }
+    Ok(())
 }

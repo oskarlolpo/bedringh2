@@ -903,9 +903,90 @@ pub async fn install_minecraft_for_instance_id_with_reporter(
     install_minecraft_with_reporter(&context, repairing, reporter).await
 }
 
+pub(crate) async fn refresh_installed_version_info(
+    state: &State,
+) -> crate::Result<()> {
+    let catalog = crate::state::CachedEntry::get_minecraft_manifest(
+        Some(crate::state::CacheBehaviour::MustRevalidate),
+        &state.pool,
+        &state.api_semaphore,
+    )
+    .await?
+    .ok_or_else(|| {
+        crate::ErrorKind::LauncherError("No minecraft versions".to_string())
+    })?;
+
+    let mut refreshed = std::collections::HashSet::new();
+    for metadata in
+        crate::state::instances::commands::list_instances(&state.pool).await?
+    {
+        if metadata.instance.install_stage != InstanceInstallStage::Installed {
+            continue;
+        }
+        let content_set = metadata.applied_content_set;
+        if content_set.loader == ModLoader::Bedrock {
+            continue;
+        }
+        let Some(version) = catalog
+            .versions
+            .iter()
+            .find(|it| it.id == content_set.game_version.as_str())
+        else {
+            continue;
+        };
+        let Ok(loader) = get_loader_version_from_profile(
+            &content_set.game_version,
+            content_set.loader,
+            content_set.loader_version.as_deref(),
+        )
+        .await
+        else {
+            continue;
+        };
+        let version_id = loader.as_ref().map_or(version.id.to_string(), |it| {
+            format!("{}-{}", version.id, it.id)
+        });
+        if !refreshed.insert(version_id) {
+            continue;
+        }
+        if let Err(error) = download::download_version_info(
+            state,
+            version,
+            loader.as_ref(),
+            Some(true),
+            None,
+            None,
+        )
+        .await
+        {
+            tracing::warn!(
+                "Failed to refresh version info for {}: {error}",
+                version.id
+            );
+        }
+    }
+
+    Ok(())
+}
+
 pub async fn read_protocol_version_from_jar(
     path: PathBuf,
 ) -> crate::Result<Option<u32>> {
+    Ok(read_game_version_metadata_from_jar(&path)
+        .await?
+        .and_then(|data| data.protocol_version))
+}
+
+#[derive(Deserialize, Debug)]
+pub(crate) struct GameVersionMetadata {
+    pub(crate) protocol_version: Option<u32>,
+    pub(crate) world_version: Option<u32>,
+}
+
+/// Reads the game's embedded metadata, available from snapshot 18w47b onward.
+pub(crate) async fn read_game_version_metadata_from_jar(
+    path: &std::path::Path,
+) -> crate::Result<Option<GameVersionMetadata>> {
     let zip = async_zip::tokio::read::fs::ZipFileReader::new(path).await?;
     let Some(entry_index) = zip
         .file()
@@ -916,19 +997,12 @@ pub async fn read_protocol_version_from_jar(
         return Ok(None);
     };
 
-    #[derive(Deserialize, Debug)]
-    struct VersionData {
-        protocol_version: Option<u32>,
-    }
-
     let mut data = vec![];
     zip.reader_with_entry(entry_index)
         .await?
         .read_to_end_checked(&mut data)
         .await?;
-    let data: VersionData = serde_json::from_slice(&data)?;
-
-    Ok(data.protocol_version)
+    Ok(Some(serde_json::from_slice(&data)?))
 }
 
 fn link_project_and_version(
@@ -1156,6 +1230,22 @@ pub async fn launch_minecraft(
     let java_version =
         crate::api::jre::check_jre(java_version.path.clone().into()).await?;
 
+    if let Some(path) = download::missing_or_invalid_runtime_file(
+        &state,
+        &version_info,
+        &java_version.architecture,
+        minecraft_updated,
+    )
+    .await?
+    {
+        tracing::info!(
+            instance_id = %instance.id,
+            path = %path.display(),
+            "Restoring missing or mismatched Minecraft runtime files before launch"
+        );
+        install_minecraft_with_reporter(context, false, None).await?;
+    }
+
     let client_path = state
         .directories
         .version_dir(&version_jar)
@@ -1357,6 +1447,7 @@ pub async fn launch_minecraft(
                 extra_jvm_args
             },
             &java_version.architecture,
+            java_version.parsed_version,
             &quick_play_type,
             quick_play_version,
             version_info
@@ -1420,48 +1511,30 @@ pub async fn launch_minecraft(
 
     command.envs(env_args.iter().cloned());
 
-    // Overwrites the minecraft options.txt file with the settings from the profile
-    // Uses 'a:b' syntax which is not quite yaml
-    if !mc_set_options.is_empty() {
-        let options_path = instance_path.join("options.txt");
-
-        let (mut options_string, input_encoding) = if options_path.exists() {
-            io::read_any_encoding_to_string(&options_path).await?
-        } else {
-            (String::new(), encoding_rs::UTF_8)
-        };
-
-        // UTF-16 encodings may be successfully detected and read, but we cannot encode
-        // them back, and it's technically possible that the game client strongly expects
-        // such encoding
-        if input_encoding != input_encoding.output_encoding() {
-            return Err(crate::ErrorKind::LauncherError(format!(
-                "The instance options.txt file uses an unsupported encoding: {}. \
-                Please either turn off instance options that need to modify this file, \
-                or convert the file to an encoding that both the game and this app support, \
-                such as UTF-8.",
-                input_encoding.name()
-            ))
-            .into());
-        }
-
-        for (key, value) in mc_set_options {
-            let re = Regex::new(&format!(r"(?m)^{}:.*$", regex::escape(key)))?;
-            // check if the regex exists in the file
-            if !re.is_match(&options_string) {
-                // The key was not found in the file, so append it
-                write!(&mut options_string, "\n{key}:{value}").unwrap();
-            } else {
-                let replaced_string = re
-                    .replace_all(&options_string, &format!("{key}:{value}"))
-                    .to_string();
-                options_string = replaced_string;
-            }
-        }
-
-        io::write(&options_path, input_encoding.encode(&options_string).0)
-            .await?;
+    if let Err(error) =
+        crate::api::instance::reconcile_synced_packs(&instance.id).await
+    {
+        tracing::warn!(
+            "Failed to reconcile synced packs before launching {}: {error}",
+            instance.id
+        );
     }
+
+    if let Err(error) =
+        crate::api::instance::sync_game_options_before_launch(&instance.id)
+            .await
+    {
+        tracing::warn!(
+            "Failed to reconcile game options before launching {}: {error}",
+            instance.id
+        );
+    }
+
+    crate::api::instance::apply_game_options_launcher_overrides(
+        &instance.id,
+        mc_set_options,
+    )
+    .await?;
 
     crate::state::instances::commands::set_instance_last_played(
         &instance.id,

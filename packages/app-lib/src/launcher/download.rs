@@ -214,6 +214,90 @@ fn should_download(path_exists: bool, force: bool) -> bool {
     !path_exists || force
 }
 
+/// Validates that the base Minecraft client jar and classpath libraries exist
+/// and match metadata SHA-1 hashes. Any mismatched file is removed so the
+/// repair install downloads a clean copy before launch.
+pub(super) async fn missing_or_invalid_runtime_file(
+    st: &State,
+    version: &GameVersionInfo,
+    java_arch: &str,
+    minecraft_updated: bool,
+) -> crate::Result<Option<std::path::PathBuf>> {
+    let client_path = st
+        .directories
+        .version_dir(&version.id)
+        .join(format!("{}.jar", version.id));
+    if !client_path.try_exists()? {
+        return Ok(Some(client_path));
+    }
+    if let Some(client_download) =
+        version.downloads.get(&d::minecraft::DownloadType::Client)
+        && !client_download.sha1.is_empty()
+    {
+        let (_size, actual_sha1) =
+            crate::util::fetch::sha1_file_async(&client_path).await?;
+        if !actual_sha1.eq_ignore_ascii_case(&client_download.sha1) {
+            tracing::warn!(
+                path = %client_path.display(),
+                expected = %client_download.sha1,
+                actual = %actual_sha1,
+                "Minecraft client jar hash mismatch; replacing before launch"
+            );
+            let _ = tokio::fs::remove_file(&client_path).await;
+            return Ok(Some(client_path));
+        }
+    }
+
+    for library in &version.libraries {
+        if let Some(rules) = &library.rules
+            && !parse_rules(
+                rules,
+                java_arch,
+                &QuickPlayType::None,
+                minecraft_updated,
+            )
+        {
+            continue;
+        }
+        if !library.include_in_classpath
+            || library.natives_os_key_and_classifiers(java_arch).is_some()
+        {
+            continue;
+        }
+        let path = st
+            .directories
+            .libraries_dir()
+            .join(d::get_path_from_artifact(&library.name)?);
+        if !path.try_exists()? {
+            return Ok(Some(path));
+        }
+        if library.downloadable
+            && let Some(d::minecraft::LibraryDownloads {
+                artifact: Some(ref artifact),
+                ..
+            }) = library.downloads
+            && !artifact.url.is_empty()
+            && !artifact.sha1.is_empty()
+        {
+            let (_size, actual_sha1) =
+                crate::util::fetch::sha1_file_async(&path).await?;
+            if !actual_sha1.eq_ignore_ascii_case(&artifact.sha1) {
+                tracing::warn!(
+                    library = %library.name,
+                    path = %path.display(),
+                    expected = %artifact.sha1,
+                    actual = %actual_sha1,
+                    "Minecraft library hash mismatch; replacing before launch"
+                );
+                let _ = tokio::fs::remove_file(&path).await;
+                return Ok(Some(path));
+            }
+        }
+    }
+
+    Ok(None)
+}
+
 fn missing_client_bytes(
     st: &State,
     version: &GameVersionInfo,

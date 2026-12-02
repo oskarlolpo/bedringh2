@@ -177,10 +177,14 @@ pub async fn init_watcher() -> crate::Result<FileWatcher> {
                                                 *name,
                                                 "command_history.txt"
                                                     | "hotbar.nbt"
+                                                    | "options.txt"
                                                     | "servers.dat"
                                             )
                                         })
                                         .map(ToOwned::to_owned);
+                                    if synced_option_file.as_deref() == Some("options.txt") {
+                                        crate::api::instance::queue_game_locale_index();
+                                    }
                                     tokio::spawn(async move {
                                         if sync_content
                                             && let Ok(state) =

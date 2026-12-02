@@ -1,7 +1,7 @@
 //! Theseus settings file
 
 use serde::{Deserialize, Serialize};
-use sqlx::{Pool, Sqlite};
+use sqlx::{Pool, Row, Sqlite};
 use std::collections::HashMap;
 
 // Types
@@ -21,6 +21,26 @@ pub struct Settings {
     pub toggle_sidebar: bool,
     pub sync_theme_across_devices: bool,
     pub sync_behavior_across_devices: bool,
+    pub sync_features_across_devices: bool,
+    pub show_files_tab_in_instances: bool,
+    pub show_worlds_tab_in_instances: bool,
+    pub show_screenshots_tab_in_instances: bool,
+    pub show_skin_selector_in_sidebar: bool,
+
+    pub show_jump_in: bool,
+    pub always_show_copy_details: bool,
+    pub hide_installed_modpacks: bool,
+    pub advanced_filters_collapsed: bool,
+    pub dismissed_photosensitivity_filter_warning: bool,
+    pub friends_active_collapsed: bool,
+    pub friends_online_collapsed: bool,
+    pub friends_offline_collapsed: bool,
+    pub friends_pending_collapsed: bool,
+    pub refocus_on_game_close: bool,
+    pub compact_instance_cards: bool,
+    pub show_play_time: bool,
+    pub warn_on_unknown_modpacks: bool,
+    pub skip_non_essential_warnings: bool,
 
     pub telemetry: bool,
     pub discord_rpc: bool,
@@ -87,7 +107,7 @@ impl Settings {
     pub async fn get(
         exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     ) -> crate::Result<Self> {
-        let res = sqlx::query!(
+        let res = sqlx::query(
             "
             SELECT
                 max_concurrent_writes, max_concurrent_downloads,
@@ -99,67 +119,95 @@ impl Settings {
                 custom_dir, prev_custom_dir, migrated, json(feature_flags) feature_flags, toggle_sidebar,
                 skipped_update, pending_update_toast_for_version, auto_download_updates,
                 sync_theme_across_devices, sync_behavior_across_devices,
+                sync_features_across_devices, show_files_tab_in_instances, show_worlds_tab_in_instances,
+                show_screenshots_tab_in_instances, show_skin_selector_in_sidebar,
+                show_jump_in, always_show_copy_details, hide_installed_modpacks,
+                advanced_filters_collapsed, dismissed_photosensitivity_filter_warning,
+                friends_active_collapsed, friends_online_collapsed,
+                friends_offline_collapsed, friends_pending_collapsed,
+                refocus_on_game_close, compact_instance_cards, show_play_time,
+                warn_on_unknown_modpacks, skip_non_essential_warnings,
                 version
             FROM settings
-            "
+            ",
         )
-            .fetch_one(exec)
-            .await?;
+        .fetch_one(exec)
+        .await?;
+
+        let extra_launch_args: Option<String> = res.try_get("extra_launch_args")?;
+        let custom_env_vars: Option<String> = res.try_get("custom_env_vars")?;
+        let feature_flags: Option<String> = res.try_get("feature_flags")?;
+        let auto_download_updates: Option<i64> = res.try_get("auto_download_updates")?;
 
         Ok(Self {
-            max_concurrent_downloads: res.max_concurrent_downloads as usize,
-            max_concurrent_writes: res.max_concurrent_writes as usize,
-            theme: Theme::from_string(&res.theme),
-            locale: res.locale,
-            default_page: DefaultPage::from_string(&res.default_page),
-            collapsed_navigation: res.collapsed_navigation == 1,
-            hide_nametag_skins_page: res.hide_nametag_skins_page == 1,
-            advanced_rendering: res.advanced_rendering == 1,
-            native_decorations: res.native_decorations == 1,
-            toggle_sidebar: res.toggle_sidebar == 1,
-            telemetry: res.telemetry == 1,
-            discord_rpc: res.discord_rpc == 1,
-            developer_mode: res.developer_mode == 1,
-            personalized_ads: res.personalized_ads == 1,
-            extra_launch_args: res
-                .extra_launch_args
+            max_concurrent_downloads: res.try_get::<i64, _>("max_concurrent_downloads")? as usize,
+            max_concurrent_writes: res.try_get::<i64, _>("max_concurrent_writes")? as usize,
+            theme: Theme::from_string(&res.try_get::<String, _>("theme")?),
+            locale: res.try_get("locale")?,
+            default_page: DefaultPage::from_string(&res.try_get::<String, _>("default_page")?),
+            collapsed_navigation: res.try_get::<i64, _>("collapsed_navigation")? == 1,
+            hide_nametag_skins_page: res.try_get::<i64, _>("hide_nametag_skins_page")? == 1,
+            advanced_rendering: res.try_get::<i64, _>("advanced_rendering")? == 1,
+            native_decorations: res.try_get::<i64, _>("native_decorations")? == 1,
+            toggle_sidebar: res.try_get::<i64, _>("toggle_sidebar")? == 1,
+            telemetry: res.try_get::<i64, _>("telemetry")? == 1,
+            discord_rpc: res.try_get::<i64, _>("discord_rpc")? == 1,
+            developer_mode: res.try_get::<i64, _>("developer_mode")? == 1,
+            personalized_ads: res.try_get::<i64, _>("personalized_ads")? == 1,
+            extra_launch_args: extra_launch_args
                 .as_ref()
                 .and_then(|x| serde_json::from_str(x).ok())
                 .unwrap_or_default(),
-            custom_env_vars: res
-                .custom_env_vars
+            custom_env_vars: custom_env_vars
                 .as_ref()
                 .and_then(|x| serde_json::from_str(x).ok())
                 .unwrap_or_default(),
             memory: MemorySettings {
-                maximum: res.mc_memory_max as u32,
+                maximum: res.try_get::<i64, _>("mc_memory_max")? as u32,
             },
-            force_fullscreen: res.mc_force_fullscreen == 1,
+            force_fullscreen: res.try_get::<i64, _>("mc_force_fullscreen")? == 1,
             game_resolution: WindowSize(
-                res.mc_game_resolution_x as u16,
-                res.mc_game_resolution_y as u16,
+                res.try_get::<i64, _>("mc_game_resolution_x")? as u16,
+                res.try_get::<i64, _>("mc_game_resolution_y")? as u16,
             ),
-            hide_on_process_start: res.hide_on_process_start == 1,
+            hide_on_process_start: res.try_get::<i64, _>("hide_on_process_start")? == 1,
             hooks: Hooks {
-                pre_launch: res.hook_pre_launch,
-                wrapper: res.hook_wrapper,
-                post_exit: res.hook_post_exit,
+                pre_launch: res.try_get("hook_pre_launch")?,
+                wrapper: res.try_get("hook_wrapper")?,
+                post_exit: res.try_get("hook_post_exit")?,
             },
-            custom_dir: res.custom_dir,
-            prev_custom_dir: res.prev_custom_dir,
-            migrated: res.migrated == 1,
-            feature_flags: res
-                .feature_flags
+            custom_dir: res.try_get("custom_dir")?,
+            prev_custom_dir: res.try_get("prev_custom_dir")?,
+            migrated: res.try_get::<i64, _>("migrated")? == 1,
+            feature_flags: feature_flags
                 .as_ref()
                 .and_then(|x| serde_json::from_str(x).ok())
                 .unwrap_or_default(),
-            skipped_update: res.skipped_update,
-            pending_update_toast_for_version: res
-                .pending_update_toast_for_version,
-            auto_download_updates: res.auto_download_updates.map(|x| x == 1),
-            sync_theme_across_devices: res.sync_theme_across_devices == 1,
-            sync_behavior_across_devices: res.sync_behavior_across_devices == 1,
-            version: res.version as usize,
+            skipped_update: res.try_get("skipped_update")?,
+            pending_update_toast_for_version: res.try_get("pending_update_toast_for_version")?,
+            auto_download_updates: auto_download_updates.map(|x| x == 1),
+            sync_theme_across_devices: res.try_get::<i64, _>("sync_theme_across_devices")? == 1,
+            sync_behavior_across_devices: res.try_get::<i64, _>("sync_behavior_across_devices")? == 1,
+            sync_features_across_devices: res.try_get::<i64, _>("sync_features_across_devices").unwrap_or(1) == 1,
+            show_files_tab_in_instances: res.try_get::<i64, _>("show_files_tab_in_instances").unwrap_or(1) == 1,
+            show_worlds_tab_in_instances: res.try_get::<i64, _>("show_worlds_tab_in_instances").unwrap_or(1) == 1,
+            show_screenshots_tab_in_instances: res.try_get::<i64, _>("show_screenshots_tab_in_instances").unwrap_or(1) == 1,
+            show_skin_selector_in_sidebar: res.try_get::<i64, _>("show_skin_selector_in_sidebar").unwrap_or(1) == 1,
+            show_jump_in: res.try_get::<i64, _>("show_jump_in").unwrap_or(1) == 1,
+            always_show_copy_details: res.try_get::<i64, _>("always_show_copy_details").unwrap_or(0) == 1,
+            hide_installed_modpacks: res.try_get::<i64, _>("hide_installed_modpacks").unwrap_or(0) == 1,
+            advanced_filters_collapsed: res.try_get::<i64, _>("advanced_filters_collapsed").unwrap_or(1) == 1,
+            dismissed_photosensitivity_filter_warning: res.try_get::<i64, _>("dismissed_photosensitivity_filter_warning").unwrap_or(0) == 1,
+            friends_active_collapsed: res.try_get::<i64, _>("friends_active_collapsed").unwrap_or(0) == 1,
+            friends_online_collapsed: res.try_get::<i64, _>("friends_online_collapsed").unwrap_or(0) == 1,
+            friends_offline_collapsed: res.try_get::<i64, _>("friends_offline_collapsed").unwrap_or(1) == 1,
+            friends_pending_collapsed: res.try_get::<i64, _>("friends_pending_collapsed").unwrap_or(1) == 1,
+            refocus_on_game_close: res.try_get::<i64, _>("refocus_on_game_close").unwrap_or(0) == 1,
+            compact_instance_cards: res.try_get::<i64, _>("compact_instance_cards").unwrap_or(0) == 1,
+            show_play_time: res.try_get::<i64, _>("show_play_time").unwrap_or(1) == 1,
+            warn_on_unknown_modpacks: res.try_get::<i64, _>("warn_on_unknown_modpacks").unwrap_or(1) == 1,
+            skip_non_essential_warnings: res.try_get::<i64, _>("skip_non_essential_warnings").unwrap_or(0) == 1,
+            version: res.try_get::<i64, _>("version")? as usize,
         })
     }
 
@@ -176,7 +224,7 @@ impl Settings {
         let feature_flags = serde_json::to_string(&self.feature_flags)?;
         let version = self.version as i64;
 
-        sqlx::query!(
+        sqlx::query(
             "
             UPDATE settings
             SET
@@ -221,51 +269,130 @@ impl Settings {
 
                 sync_theme_across_devices = $32,
                 sync_behavior_across_devices = $33,
+                sync_features_across_devices = $34,
+                show_files_tab_in_instances = $35,
+                show_worlds_tab_in_instances = $36,
+                show_screenshots_tab_in_instances = $37,
+                show_skin_selector_in_sidebar = $38,
 
-                version = $34
+                show_jump_in = $39,
+                always_show_copy_details = $40,
+                hide_installed_modpacks = $41,
+                advanced_filters_collapsed = $42,
+                dismissed_photosensitivity_filter_warning = $43,
+                friends_active_collapsed = $44,
+                friends_online_collapsed = $45,
+                friends_offline_collapsed = $46,
+                friends_pending_collapsed = $47,
+                refocus_on_game_close = $48,
+                compact_instance_cards = $49,
+                show_play_time = $50,
+                warn_on_unknown_modpacks = $51,
+                skip_non_essential_warnings = $52,
+
+                version = $53
             ",
-            max_concurrent_writes,
-            max_concurrent_downloads,
-            theme,
-            self.locale,
-            default_page,
-            self.collapsed_navigation,
-            self.advanced_rendering,
-            self.native_decorations,
-            self.discord_rpc,
-            self.developer_mode,
-            self.telemetry,
-            self.personalized_ads,
-            extra_launch_args,
-            custom_env_vars,
-            self.memory.maximum,
-            self.force_fullscreen,
-            self.game_resolution.0,
-            self.game_resolution.1,
-            self.hide_on_process_start,
-            self.hooks.pre_launch,
-            self.hooks.wrapper,
-            self.hooks.post_exit,
-            self.custom_dir,
-            self.prev_custom_dir,
-            self.migrated,
-            self.toggle_sidebar,
-            feature_flags,
-            self.hide_nametag_skins_page,
-            self.skipped_update,
-            self.pending_update_toast_for_version,
-            self.auto_download_updates,
-            self.sync_theme_across_devices,
-            self.sync_behavior_across_devices,
-            version,
         )
+        .bind(max_concurrent_writes)
+        .bind(max_concurrent_downloads)
+        .bind(theme)
+        .bind(&self.locale)
+        .bind(default_page)
+        .bind(self.collapsed_navigation)
+        .bind(self.advanced_rendering)
+        .bind(self.native_decorations)
+        .bind(self.discord_rpc)
+        .bind(self.developer_mode)
+        .bind(self.telemetry)
+        .bind(self.personalized_ads)
+        .bind(extra_launch_args)
+        .bind(custom_env_vars)
+        .bind(self.memory.maximum)
+        .bind(self.force_fullscreen)
+        .bind(self.game_resolution.0)
+        .bind(self.game_resolution.1)
+        .bind(self.hide_on_process_start)
+        .bind(&self.hooks.pre_launch)
+        .bind(&self.hooks.wrapper)
+        .bind(&self.hooks.post_exit)
+        .bind(&self.custom_dir)
+        .bind(&self.prev_custom_dir)
+        .bind(self.migrated)
+        .bind(self.toggle_sidebar)
+        .bind(feature_flags)
+        .bind(self.hide_nametag_skins_page)
+        .bind(&self.skipped_update)
+        .bind(&self.pending_update_toast_for_version)
+        .bind(self.auto_download_updates)
+        .bind(self.sync_theme_across_devices)
+        .bind(self.sync_behavior_across_devices)
+        .bind(self.sync_features_across_devices)
+        .bind(self.show_files_tab_in_instances)
+        .bind(self.show_worlds_tab_in_instances)
+        .bind(self.show_screenshots_tab_in_instances)
+        .bind(self.show_skin_selector_in_sidebar)
+        .bind(self.show_jump_in)
+        .bind(self.always_show_copy_details)
+        .bind(self.hide_installed_modpacks)
+        .bind(self.advanced_filters_collapsed)
+        .bind(self.dismissed_photosensitivity_filter_warning)
+        .bind(self.friends_active_collapsed)
+        .bind(self.friends_online_collapsed)
+        .bind(self.friends_offline_collapsed)
+        .bind(self.friends_pending_collapsed)
+        .bind(self.refocus_on_game_close)
+        .bind(self.compact_instance_cards)
+        .bind(self.show_play_time)
+        .bind(self.warn_on_unknown_modpacks)
+        .bind(self.skip_non_essential_warnings)
+        .bind(version)
         .execute(exec)
         .await?;
 
         Ok(())
     }
 
+    async fn ensure_feature_columns(exec: &Pool<Sqlite>) -> crate::Result<()> {
+        let existing: std::collections::HashSet<String> = sqlx::query("PRAGMA table_info(settings)")
+            .fetch_all(exec)
+            .await?
+            .into_iter()
+            .filter_map(|row| row.try_get::<String, _>("name").ok())
+            .collect();
+
+        for (col, default_val) in [
+            ("sync_features_across_devices", "TRUE"),
+            ("show_files_tab_in_instances", "TRUE"),
+            ("show_worlds_tab_in_instances", "TRUE"),
+            ("show_screenshots_tab_in_instances", "TRUE"),
+            ("show_skin_selector_in_sidebar", "TRUE"),
+            ("show_jump_in", "TRUE"),
+            ("always_show_copy_details", "FALSE"),
+            ("hide_installed_modpacks", "FALSE"),
+            ("advanced_filters_collapsed", "TRUE"),
+            ("dismissed_photosensitivity_filter_warning", "FALSE"),
+            ("friends_active_collapsed", "FALSE"),
+            ("friends_online_collapsed", "FALSE"),
+            ("friends_offline_collapsed", "TRUE"),
+            ("friends_pending_collapsed", "TRUE"),
+            ("refocus_on_game_close", "FALSE"),
+            ("compact_instance_cards", "FALSE"),
+            ("show_play_time", "TRUE"),
+            ("warn_on_unknown_modpacks", "TRUE"),
+            ("skip_non_essential_warnings", "FALSE"),
+        ] {
+            if !existing.contains(col) {
+                let sql = format!(
+                    "ALTER TABLE settings ADD COLUMN {col} INTEGER NOT NULL DEFAULT {default_val}"
+                );
+                sqlx::query(&sql).execute(exec).await?;
+            }
+        }
+        Ok(())
+    }
+
     pub async fn migrate(exec: &Pool<Sqlite>) -> crate::Result<()> {
+        Self::ensure_feature_columns(exec).await?;
         let mut settings = Self::get(exec).await?;
 
         if settings.version < Settings::CURRENT_VERSION {

@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 
 import type { InstallErrorView } from '@/generated/app-events/InstallErrorView'
 import type { InstallJavaStep } from '@/generated/app-events/InstallJavaStep'
-import type { InstallJobSnapshot } from '@/generated/app-events/InstallJobSnapshot'
+import type { InstallJobSnapshot as GeneratedInstallJobSnapshot } from '@/generated/app-events/InstallJobSnapshot'
 import type { InstallJobStatus } from '@/generated/app-events/InstallJobStatus'
 import type { InstallPhaseId } from '@/generated/app-events/InstallPhaseId'
 import type { InstallProgress } from '@/generated/app-events/InstallProgress'
@@ -13,10 +13,18 @@ import { install_job_listener } from './events'
 
 import type { InstanceIconConfig, InstanceLink, InstanceLoader } from './types'
 
+export type InstallJobSnapshot = GeneratedInstallJobSnapshot & {
+	paused?: boolean
+	can_pause?: boolean
+	can_cancel?: boolean
+	canceling?: boolean
+	finished_at?: string | null
+	started_at?: string | null
+}
+
 export type {
 	InstallErrorView,
 	InstallJavaStep,
-	InstallJobSnapshot,
 	InstallJobStatus,
 	InstallPhaseId,
 	InstallProgress,
@@ -265,6 +273,16 @@ export async function install_pack_to_existing_instance(
 	})
 }
 
+export async function install_bulk_update_content(
+	instanceId: string,
+	updates: { project_path: string; version_id: string }[],
+) {
+	return await invoke<InstallJobSnapshot>('plugin:install|install_bulk_update_content', {
+		instanceId,
+		updates,
+	})
+}
+
 export async function install_job_list(includeFinished: boolean) {
 	return await invoke<InstallJobSnapshot[]>('plugin:install|install_job_list', { includeFinished })
 }
@@ -279,6 +297,14 @@ export async function install_job_retry(jobId: string) {
 
 export async function install_job_cancel(jobId: string) {
 	return await invoke<InstallJobSnapshot>('plugin:install|install_job_cancel', { jobId })
+}
+
+export async function install_job_pause(jobId: string) {
+	return await invoke<InstallJobSnapshot>('plugin:install|install_job_cancel', { jobId })
+}
+
+export async function install_job_resume(jobId: string) {
+	return await invoke<InstallJobSnapshot>('plugin:install|install_job_retry', { jobId })
 }
 
 export async function install_job_dismiss(jobId: string) {

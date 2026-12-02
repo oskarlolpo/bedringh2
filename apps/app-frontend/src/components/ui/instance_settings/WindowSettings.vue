@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { RotateCounterClockwiseIcon } from '@modrinth/assets'
 import {
-	Checkbox,
+	ButtonStyled,
 	defineMessages,
 	injectNotificationManager,
 	StyledInput,
@@ -22,31 +23,39 @@ const { instance } = injectInstanceSettings()
 
 const globalSettings = (await get().catch(handleError)) as AppSettings
 
-const overrideWindowSettings = ref(
-	!!instance.value.game_resolution || !!instance.value.force_fullscreen,
-)
 const resolution: Ref<[number, number]> = ref(
-	instance.value.game_resolution ?? (globalSettings.game_resolution.slice() as [number, number]),
+	instance.value.game_resolution
+		? (instance.value.game_resolution.slice() as [number, number])
+		: (globalSettings.game_resolution.slice() as [number, number]),
 )
 const fullscreenSetting: Ref<boolean> = ref(
 	instance.value.force_fullscreen ?? globalSettings.force_fullscreen,
 )
 
+const isFullscreenModified = computed(
+	() => fullscreenSetting.value !== globalSettings.force_fullscreen,
+)
+const isWidthModified = computed(
+	() => Number(resolution.value[0]) !== Number(globalSettings.game_resolution[0]),
+)
+const isHeightModified = computed(
+	() => Number(resolution.value[1]) !== Number(globalSettings.game_resolution[1]),
+)
+
 const editInstanceObject = computed(() => {
-	if (!overrideWindowSettings.value) {
-		return {
-			force_fullscreen: null,
-			game_resolution: null,
-		}
-	}
+	const customFullscreen = isFullscreenModified.value ? fullscreenSetting.value : null
+	const customResolution =
+		isWidthModified.value || isHeightModified.value
+			? ([Number(resolution.value[0]), Number(resolution.value[1])] as [number, number])
+			: null
 	return {
-		force_fullscreen: fullscreenSetting.value,
-		game_resolution: fullscreenSetting.value ? null : resolution.value,
+		force_fullscreen: customFullscreen,
+		game_resolution: customResolution,
 	}
 })
 
 watch(
-	[overrideWindowSettings, resolution, fullscreenSetting],
+	[resolution, fullscreenSetting],
 	async () => {
 		await edit(instance.value.id, editInstanceObject.value)
 	},
@@ -54,10 +63,6 @@ watch(
 )
 
 const messages = defineMessages({
-	customWindowSettings: {
-		id: 'instance.settings.tabs.window.custom-window-settings',
-		defaultMessage: 'Custom window settings',
-	},
 	fullscreen: {
 		id: 'instance.settings.tabs.window.fullscreen',
 		defaultMessage: 'Fullscreen',
@@ -95,10 +100,6 @@ const messages = defineMessages({
 
 <template>
 	<div class="flex flex-col gap-6">
-		<Checkbox
-			v-model="overrideWindowSettings"
-			:label="formatMessage(messages.customWindowSettings)"
-		/>
 		<div class="flex items-center gap-4 justify-between">
 			<div class="flex flex-col gap-1">
 				<h2 class="m-0 text-lg font-semibold text-contrast">
@@ -108,16 +109,21 @@ const messages = defineMessages({
 					{{ formatMessage(messages.fullscreenDescription) }}
 				</p>
 			</div>
-			<Toggle
-				id="fullscreen"
-				:model-value="overrideWindowSettings ? fullscreenSetting : globalSettings.force_fullscreen"
-				:disabled="!overrideWindowSettings"
-				@update:model-value="
-					(e) => {
-						fullscreenSetting = e
-					}
-				"
-			/>
+			<div class="flex items-center gap-2">
+				<ButtonStyled v-if="isFullscreenModified" type="transparent">
+					<button
+						v-tooltip="'Сбросить к значению по умолчанию'"
+						@click="fullscreenSetting = globalSettings.force_fullscreen"
+					>
+						<RotateCounterClockwiseIcon />
+					</button>
+				</ButtonStyled>
+				<Toggle
+					id="fullscreen"
+					:model-value="fullscreenSetting"
+					@update:model-value="(e) => (fullscreenSetting = e)"
+				/>
+			</div>
 		</div>
 
 		<div class="flex items-center gap-4 justify-between">
@@ -129,14 +135,24 @@ const messages = defineMessages({
 					{{ formatMessage(messages.widthDescription) }}
 				</p>
 			</div>
-			<StyledInput
-				id="width"
-				v-model="resolution[0]"
-				autocomplete="off"
-				:disabled="!overrideWindowSettings || fullscreenSetting"
-				type="number"
-				:placeholder="formatMessage(messages.enterWidth)"
-			/>
+			<div class="flex items-center gap-2">
+				<ButtonStyled v-if="isWidthModified" type="transparent">
+					<button
+						v-tooltip="'Сбросить к значению по умолчанию'"
+						@click="resolution[0] = globalSettings.game_resolution[0]"
+					>
+						<RotateCounterClockwiseIcon />
+					</button>
+				</ButtonStyled>
+				<StyledInput
+					id="width"
+					v-model="resolution[0]"
+					autocomplete="off"
+					:disabled="fullscreenSetting"
+					type="number"
+					:placeholder="formatMessage(messages.enterWidth)"
+				/>
+			</div>
 		</div>
 
 		<div class="flex items-center gap-4 justify-between">
@@ -148,14 +164,24 @@ const messages = defineMessages({
 					{{ formatMessage(messages.heightDescription) }}
 				</p>
 			</div>
-			<StyledInput
-				id="height"
-				v-model="resolution[1]"
-				autocomplete="off"
-				:disabled="!overrideWindowSettings || fullscreenSetting"
-				type="number"
-				:placeholder="formatMessage(messages.enterHeight)"
-			/>
+			<div class="flex items-center gap-2">
+				<ButtonStyled v-if="isHeightModified" type="transparent">
+					<button
+						v-tooltip="'Сбросить к значению по умолчанию'"
+						@click="resolution[1] = globalSettings.game_resolution[1]"
+					>
+						<RotateCounterClockwiseIcon />
+					</button>
+				</ButtonStyled>
+				<StyledInput
+					id="height"
+					v-model="resolution[1]"
+					autocomplete="off"
+					:disabled="fullscreenSetting"
+					type="number"
+					:placeholder="formatMessage(messages.enterHeight)"
+				/>
+			</div>
 		</div>
 	</div>
 </template>

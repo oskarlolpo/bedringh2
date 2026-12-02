@@ -820,6 +820,156 @@ async fn fetch_advanced_with_client_and_progress(
     unreachable!()
 }
 
+#[derive(Clone, Debug)]
+pub struct DownloadedFile {
+    path: DownloadedFilePath,
+    pub size: u64,
+    pub sha512: String,
+    pub reused: bool,
+}
+
+#[derive(Clone, Debug)]
+enum DownloadedFilePath {
+    Temporary(std::sync::Arc<tempfile::TempPath>),
+    Stored(crate::state::content_store::StoredFileHandle),
+}
+
+impl DownloadedFile {
+    pub fn path(&self) -> &Path {
+        match &self.path {
+            DownloadedFilePath::Temporary(path) => path.as_ref().as_ref(),
+            DownloadedFilePath::Stored(stored_file) => &stored_file.path,
+        }
+    }
+
+    pub(crate) fn from_stored_file(
+        stored_file: crate::state::content_store::StoredFileHandle,
+        reused: bool,
+    ) -> Self {
+        Self {
+            reused,
+            size: stored_file.metadata.size as u64,
+            sha512: stored_file.metadata.sha512.clone(),
+            path: DownloadedFilePath::Stored(stored_file),
+        }
+    }
+
+    pub(crate) fn into_staged(self) -> crate::Result<StagedDownload> {
+        let DownloadedFilePath::Temporary(path) = self.path else {
+            return Err(ErrorKind::InputError(
+                "stored content cannot be staged again".to_string(),
+            )
+            .into());
+        };
+        let path = std::sync::Arc::try_unwrap(path).map_err(|_| {
+            ErrorKind::InputError(
+                "downloaded content is still in use and cannot be published"
+                    .to_string(),
+            )
+        })?;
+        Ok(StagedDownload {
+            path,
+            size: self.size,
+            sha512: self.sha512,
+        })
+    }
+
+    pub(crate) async fn store_file(
+        &self,
+        content_store: &crate::state::content_store::ContentStore,
+    ) -> crate::Result<crate::state::content_store::StoredFileHandle> {
+        match &self.path {
+            DownloadedFilePath::Stored(stored_file) => Ok(stored_file.clone()),
+            DownloadedFilePath::Temporary(_) => {
+                content_store.store_file(self.path()).await
+            }
+        }
+    }
+}
+
+pub(crate) async fn fetch_content_file(
+    state: &crate::State,
+    mirrors: &[&str],
+    sha512: Option<&str>,
+    size: Option<u64>,
+    download_meta: Option<&DownloadMeta>,
+    progress: Option<&mut FetchProgressFn<'_>>,
+) -> crate::Result<DownloadedFile> {
+    let acquired = state
+        .content_store
+        .get_or_download_file(
+            mirrors,
+            sha512,
+            size,
+            download_meta,
+            &state.fetch_semaphore,
+            progress,
+        )
+        .await?;
+    Ok(DownloadedFile::from_stored_file(
+        acquired.stored_file,
+        acquired.reused,
+    ))
+}
+
+#[derive(Debug)]
+pub(crate) struct StagedDownload {
+    pub(crate) path: tempfile::TempPath,
+    pub(crate) size: u64,
+    pub(crate) sha512: String,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn fetch_file_mirrors_in(
+    mirrors: &[&str],
+    sha1: Option<&str>,
+    download_meta: Option<&DownloadMeta>,
+    uri_path: Option<&'static str>,
+    semaphore: &FetchSemaphore,
+    exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite> + Copy,
+    progress: Option<&mut FetchProgressFn<'_>>,
+    staging: Option<&Path>,
+) -> crate::Result<DownloadedFile> {
+    let bytes = fetch_mirrors_with_progress(
+        mirrors,
+        sha1,
+        download_meta,
+        uri_path,
+        semaphore,
+        exec,
+        progress,
+    )
+    .await?;
+
+    let mut hasher = crate::util::content_hash::ContentHasher::default();
+    hasher.update(&bytes);
+    let size = bytes.len() as u64;
+    let hashes = hasher.finish(size);
+
+    let staging_dir = staging.map(Path::to_path_buf);
+    let temp_path = tokio::task::spawn_blocking(move || -> crate::Result<tempfile::TempPath> {
+        use std::io::Write;
+        let mut temp = match staging_dir {
+            Some(dir) => {
+                std::fs::create_dir_all(&dir)?;
+                tempfile::NamedTempFile::new_in(dir)?
+            }
+            None => tempfile::NamedTempFile::new()?,
+        };
+        temp.write_all(&bytes)?;
+        temp.as_file().sync_all()?;
+        Ok(temp.into_temp_path())
+    })
+    .await??;
+
+    Ok(DownloadedFile {
+        path: DownloadedFilePath::Temporary(std::sync::Arc::new(temp_path)),
+        size,
+        sha512: hashes.sha512,
+        reused: false,
+    })
+}
+
 /// Downloads a file from specified mirrors
 #[tracing::instrument(skip(semaphore))]
 pub async fn fetch_mirrors(

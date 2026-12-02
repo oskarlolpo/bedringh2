@@ -432,15 +432,14 @@ pub(crate) async fn get_content_set_sync_state<'e, E>(
 where
     E: Executor<'e, Database = Sqlite>,
 {
-    let row = sqlx::query_as!(
-        ContentSetSyncStateRow,
+    let row = sqlx::query_as::<_, ContentSetSyncStateRow>(
         "
-		SELECT *
-		FROM instance_content_set_sync_state
-		WHERE content_set_id = ?
-		",
-        content_set_id,
+        SELECT content_set_id, provider, applied_update_id, latest_available_update_id, checked_at, status
+        FROM instance_content_set_sync_state
+        WHERE content_set_id = ?
+        ",
     )
+    .bind(content_set_id)
     .fetch_optional(exec)
     .await?;
 

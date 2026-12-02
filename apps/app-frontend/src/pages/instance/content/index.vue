@@ -112,11 +112,12 @@ import {
 	ReadyTransition,
 	summarizeManagedContent,
 	UnknownFileWarningModal,
+	type UpdateAllSelection,
 	useDebugLogger,
 	useVIntl,
 	versionChangesGameVersion,
 } from '@modrinth/ui'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -130,6 +131,7 @@ import { useAppEvent } from '@/composables/use-app-event'
 import { type FeatureFlag, useAppSettings } from '@/composables/use-app-settings.ts'
 import { trackEvent } from '@/helpers/analytics'
 import { get_project_versions, get_version, get_version_many } from '@/helpers/cache.js'
+import { install_bulk_update_content } from '@/helpers/install'
 import {
 	add_project_from_path,
 	edit,
@@ -958,6 +960,37 @@ function formatBulkUpdateProgress(progress: InstanceBulkUpdateProgress): BulkOpe
 	}
 }
 
+const bulkUpdateMutation = useMutation({
+	mutationFn: ({
+		instanceId,
+		updates,
+	}: {
+		instanceId: string
+		updates: Parameters<typeof install_bulk_update_content>[1]
+	}) => install_bulk_update_content(instanceId, updates),
+	onError: (err) => handleError(err as Error),
+})
+
+async function bulkUpdateSelections(selections: UpdateAllSelection[]) {
+	if (isInstanceBusy.value || bulkUpdateMutation.isPending.value) return
+	const instanceId = instance.value.id
+	const updates = selections.flatMap((selection) => {
+		const item =
+			projects.value.find((project) => getContentItemId(project) === selection.id) ??
+			projects.value.find((project) => project.project?.id === selection.projectId)
+		if (
+			!item ||
+			!canChangeContentVersion(item) ||
+			!item.file_path ||
+			item.version?.id === selection.version.id
+		)
+			return []
+		return [{ project_path: item.file_path, version_id: selection.version.id }]
+	})
+	if (!updates.length) return
+	await bulkUpdateMutation.mutateAsync({ instanceId, updates })
+}
+
 async function bulkUpdateAllProjects(onProgress?: (status: BulkOperationStatus) => void) {
 	let unlisten: (() => void) | null = null
 	try {
@@ -1630,6 +1663,8 @@ provideContentManager({
 	uploadFiles: handleUploadFiles,
 	hasUpdateSupport: true,
 	updateItem: handleUpdate,
+	bulkUpdateSelections,
+	bulkUpdatesInBackground: true,
 	bulkUpdateAll: bulkUpdateAllProjects,
 	bulkUpdateItem: updateProject,
 	runManagedContentPrimaryAction:

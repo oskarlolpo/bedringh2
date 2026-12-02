@@ -6,6 +6,7 @@ edition.workspace = true
 
 [dependencies]
 aes = "0.8.4"
+anyhow = { workspace = true }
 ariadne = { workspace = true }
 async-minecraft-ping = { workspace = true, features = ["srv"] }
 async-recursion = { workspace = true }
@@ -63,6 +64,7 @@ p256 = { workspace = true, features = ["ecdsa"] }
 parking_lot = { workspace = true }
 paste = { workspace = true }
 path-util = { workspace = true }
+pathdiff = { workspace = true }
 phf = { workspace = true }
 png = { workspace = true }
 postcard = { workspace = true, optional = true }
@@ -85,6 +87,7 @@ reqwest = { workspace = true, features = [
   "stream",
 ] }
 rgb = { workspace = true }
+same-file = { workspace = true }
 serde = { workspace = true, features = ["derive", "rc"] }
 serde-binhum = { workspace = true }
 serde_ini = { workspace = true }
@@ -139,6 +142,7 @@ cidre = { workspace = true, features = ["blocks", "nw"] }
 windows = { workspace = true, features = [
   "Networking_Connectivity",
   "Win32_Foundation",
+  "Win32_Storage_FileSystem",
   "Win32_System_Diagnostics_Debug",
   "Win32_System_LibraryLoader",
   "Win32_System_Memory",

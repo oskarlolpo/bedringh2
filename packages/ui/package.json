@@ -17,6 +17,8 @@
 			"types": "./src/pages/index.ts",
 			"default": "./src/pages/index.ts"
 		},
+		"./src/utils/ace-theme": "./src/utils/ace-theme.ts",
+		"./src/utils/ace-mode-mcfunction": "./src/utils/ace-mode-mcfunction.ts",
 		"./src/*": "./src/*"
 	},
 	"scripts": {

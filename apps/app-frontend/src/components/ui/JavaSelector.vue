@@ -3,11 +3,13 @@
 	<div :id="props.id" class="toggle-setting" :class="{ compact }">
 		<div class="input-with-status">
 			<Input
+				v-tooltip="copiedPath ? 'Скопировано!' : 'Копировать путь'"
 				autocomplete="off"
 				:disabled="props.disabled"
 				:model-value="props.modelValue ? props.modelValue.path : ''"
 				:placeholder="placeholder ?? formatMessage(messages.pathPlaceholder)"
-				wrapper-class="installation-input"
+				wrapper-class="installation-input cursor-pointer"
+				@click="copyJavaPath(props.modelValue?.path)"
 				@update:model-value="
 					(val) => {
 						emit('update:modelValue', {
@@ -18,6 +20,13 @@
 				"
 			/>
 			<Button
+				v-tooltip="
+					copiedPath
+						? 'Путь скопирован!'
+						: testingJavaSuccess === true
+							? 'Java валидна'
+							: 'Java не найдена или не подходит'
+				"
 				type="quiet"
 				:color="
 					!hoveringTest && !testingJava
@@ -73,7 +82,7 @@
 				{{
 					installingJava
 						? formatMessage(messages.installing)
-						: formatMessage(messages.installRecommended)
+						: `Установить Java ${props.version}`
 				}}
 			</Button>
 			<Button :disabled="props.disabled" @click="autoDetect">
@@ -109,6 +118,20 @@ import { auto_install_java, find_filtered_jres, get_jre } from '@/helpers/jre.js
 
 const { handleError } = injectNotificationManager()
 const { formatMessage } = useVIntl()
+
+const copiedPath = ref(false)
+async function copyJavaPath(path) {
+	if (!path) return
+	try {
+		await navigator.clipboard.writeText(path)
+		copiedPath.value = true
+		setTimeout(() => {
+			copiedPath.value = false
+		}, 1500)
+	} catch {
+		// ignore clipboard error
+	}
+}
 
 const messages = defineMessages({
 	pathPlaceholder: {

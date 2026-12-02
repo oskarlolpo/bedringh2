@@ -241,7 +241,40 @@ fn sanitize_version_for_filename(version: &str) -> String {
     }
 }
 
-async fn create_sqlite_snapshot(
+pub(crate) async fn copy_db_files(
+    db_path: &Path,
+    backup_path: &Path,
+) -> crate::Result<()> {
+    crate::util::io::copy(db_path, backup_path).await?;
+
+    let db_wal_path = wal_path(db_path);
+    if db_wal_path.try_exists()? {
+        crate::util::io::copy(&db_wal_path, wal_path(backup_path)).await?;
+    }
+
+    Ok(())
+}
+
+pub(crate) async fn remove_partial_backup(backup_path: &Path) {
+    for path in [backup_path.to_path_buf(), wal_path(backup_path)] {
+        if let Err(err) = crate::util::io::remove_file(&path).await
+            && err.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(
+                "Failed to remove partial app database backup at {}: {err}",
+                path.display()
+            );
+        }
+    }
+}
+
+fn wal_path(db_path: &Path) -> PathBuf {
+    let mut path = db_path.as_os_str().to_owned();
+    path.push("-wal");
+    PathBuf::from(path)
+}
+
+pub(crate) async fn create_sqlite_snapshot(
     conn: &mut SqliteConnection,
     backup_path: &Path,
 ) -> crate::Result<()> {

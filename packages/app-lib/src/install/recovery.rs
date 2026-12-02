@@ -427,7 +427,8 @@ fn display_from_request(state: &InstallJobState) -> Option<InstallJobDisplay> {
         InstallRequest::DuplicateInstance { .. }
         | InstallRequest::InstallExistingInstance { .. }
         | InstallRequest::InstallPackToExistingInstance { .. }
-        | InstallRequest::UpdateSharedInstance { .. } => {
+        | InstallRequest::UpdateSharedInstance { .. }
+        | InstallRequest::BulkUpdateContent { .. } => {
             state.rollback.as_ref().map(|rollback| InstallJobDisplay {
                 title: rollback.instance.instance.name.clone(),
                 icon: rollback.instance.instance.icon_path.clone(),
@@ -464,6 +465,7 @@ pub async fn apply_cleanup(
                 if matches!(
                     &job_state.request,
                     InstallRequest::UpdateSharedInstance { .. }
+                    | InstallRequest::BulkUpdateContent { .. }
                 ) && let Some(staging_dir) = &job_state.paths.staging_dir
                 {
                     restore_shared_instance_update(

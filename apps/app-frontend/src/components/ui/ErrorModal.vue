@@ -14,6 +14,7 @@ import { computed, ref } from 'vue'
 
 import { ChatIcon } from '@/assets/icons'
 import ModalWrapper from '@/components/ui/modal/ModalWrapper.vue'
+import { useCopyAsPaste } from '@/composables/use-copy-as-paste.ts'
 import { trackEvent } from '@/helpers/analytics'
 import { login as login_flow, set_default_user } from '@/helpers/auth.js'
 import { install_existing_instance } from '@/helpers/install'
@@ -140,13 +141,23 @@ const hasDebugInfo = computed(
 const debugInfo = computed(() => error.value.message ?? error.value ?? 'No error message.')
 
 const copied = ref(false)
+const copyingPaste = ref(false)
+const copiedPasteUrl = ref(null)
+
+const copyAsPaste = useCopyAsPaste()
 
 async function copyToClipboard(text) {
-	await navigator.clipboard.writeText(text)
-	copied.value = true
-	setTimeout(() => {
-		copied.value = false
-	}, 3000)
+	if (copyingPaste.value) return
+	copyingPaste.value = true
+	try {
+		copiedPasteUrl.value = await copyAsPaste(text)
+		copied.value = true
+		setTimeout(() => {
+			copied.value = false
+		}, 3000)
+	} finally {
+		copyingPaste.value = false
+	}
 }
 </script>
 

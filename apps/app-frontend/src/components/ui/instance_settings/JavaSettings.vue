@@ -4,13 +4,13 @@ import {
 	CoffeeIcon,
 	FolderSearchIcon,
 	RefreshCwIcon,
+	RotateCounterClockwiseIcon,
 	SearchIcon,
 	SpinnerIcon,
 	XCircleIcon,
 } from '@modrinth/assets'
 import {
 	ButtonStyled,
-	Checkbox,
 	defineMessages,
 	injectNotificationManager,
 	Slider,
@@ -38,23 +38,19 @@ const globalSettings = (await get().catch(handleError)) as unknown as AppSetting
 
 const optimalJava = readonly(await get_optimal_jre_key(instance.value.id).catch(handleError))
 
-const overrideJavaInstall = ref(!!instance.value.java_path)
 const javaPath = ref(instance.value.java_path ?? optimalJava?.path ?? '')
-
-const activePath = computed(() =>
-	overrideJavaInstall.value ? javaPath.value : (optimalJava?.path ?? ''),
+const defaultJavaPath = computed(() => optimalJava?.path ?? '')
+const isJavaPathModified = computed(
+	() => !!javaPath.value && javaPath.value !== defaultJavaPath.value,
 )
 
-watch(overrideJavaInstall, (enabled) => {
-	if (enabled && !javaPath.value) {
-		javaPath.value = optimalJava?.path ?? ''
-	}
-})
+const activePath = computed(() => javaPath.value || defaultJavaPath.value)
 
 const { testingJava, javaTestResult, testJavaInstallationDebounced, testJavaInstallation } =
 	useJavaTest()
 
 const hoveringTest = ref(false)
+const copiedPath = ref(false)
 let hasInitialized = false
 
 watch(
@@ -72,6 +68,19 @@ watch(
 	{ immediate: true },
 )
 
+async function copyJavaPath() {
+	if (!activePath.value) return
+	try {
+		await navigator.clipboard.writeText(activePath.value)
+		copiedPath.value = true
+		setTimeout(() => {
+			copiedPath.value = false
+		}, 1500)
+	} catch {
+		// ignore clipboard error
+	}
+}
+
 const javaDetectionModal = ref<{ show: (version: number, current: object) => void } | null>(null)
 
 async function handleBrowseJava() {
@@ -85,20 +94,28 @@ function handleDetectJava() {
 	javaDetectionModal.value?.show(optimalJava?.parsed_version, { path: javaPath.value })
 }
 
-const overrideJavaArgs = ref((instance.value.extra_launch_args?.length ?? 0) > 0)
+const defaultArgsStr = computed(() => (globalSettings.extra_launch_args ?? []).join(' '))
 const javaArgs = ref(
-	(instance.value.extra_launch_args ?? globalSettings.extra_launch_args).join(' '),
+	(instance.value.extra_launch_args ?? globalSettings.extra_launch_args ?? []).join(' '),
 )
+const isJavaArgsModified = computed(() => javaArgs.value.trim() !== defaultArgsStr.value.trim())
 
-const overrideEnvVars = ref((instance.value.custom_env_vars?.length ?? 0) > 0)
+const defaultEnvStr = computed(() =>
+	(globalSettings.custom_env_vars ?? []).map((x) => x.join('=')).join(' '),
+)
 const envVars = ref(
-	(instance.value.custom_env_vars ?? globalSettings.custom_env_vars)
+	(instance.value.custom_env_vars ?? globalSettings.custom_env_vars ?? [])
 		.map((x) => x.join('='))
 		.join(' '),
 )
+const isEnvVarsModified = computed(() => envVars.value.trim() !== defaultEnvStr.value.trim())
 
-const overrideMemorySettings = ref(!!instance.value.memory)
-const memory = ref(instance.value.memory ?? globalSettings.memory)
+const memory = ref({
+	maximum: instance.value.memory?.maximum ?? globalSettings.memory.maximum,
+})
+const isMemoryModified = computed(
+	() => Number(memory.value.maximum) !== Number(globalSettings.memory.maximum),
+)
 const { maxMemory, snapPoints } = (await useMemorySlider().catch(handleError)) as unknown as {
 	maxMemory: number
 	snapPoints: number[]
@@ -107,34 +124,25 @@ const { maxMemory, snapPoints } = (await useMemorySlider().catch(handleError)) a
 const editInstanceObject = computed(() => {
 	return {
 		java_path:
-			overrideJavaInstall.value && javaPath.value
+			isJavaPathModified.value && javaPath.value
 				? javaPath.value.replace('java.exe', 'javaw.exe')
 				: null,
-		extra_launch_args: overrideJavaArgs.value
+		extra_launch_args: isJavaArgsModified.value
 			? javaArgs.value.trim().split(/\s+/).filter(Boolean)
 			: null,
-		custom_env_vars: overrideEnvVars.value
+		custom_env_vars: isEnvVarsModified.value
 			? envVars.value
 					.trim()
 					.split(/\s+/)
 					.filter(Boolean)
 					.map((x) => x.split('=').filter(Boolean))
 			: null,
-		memory: overrideMemorySettings.value ? memory.value : null,
+		memory: isMemoryModified.value ? memory.value : null,
 	}
 })
 
 watch(
-	[
-		overrideJavaInstall,
-		javaPath,
-		overrideJavaArgs,
-		javaArgs,
-		overrideEnvVars,
-		envVars,
-		overrideMemorySettings,
-		memory,
-	],
+	[javaPath, javaArgs, envVars, memory],
 	async () => {
 		await edit(instance.value.id, editInstanceObject.value)
 	},
@@ -146,49 +154,29 @@ const messages = defineMessages({
 		id: 'instance.settings.tabs.java.java-installation',
 		defaultMessage: 'Java installation',
 	},
-	customJavaInstallation: {
-		id: 'instance.settings.tabs.java.custom-java-installation',
-		defaultMessage: 'Custom Java installation',
-	},
 	javaPathPlaceholder: {
 		id: 'instance.settings.tabs.java.java-path-placeholder',
-		defaultMessage: '/path/to/java',
+		defaultMessage: 'Enter path to Java installation...',
 	},
 	javaMemory: {
 		id: 'instance.settings.tabs.java.java-memory',
 		defaultMessage: 'Memory allocated',
 	},
-	customMemoryAllocation: {
-		id: 'instance.settings.tabs.java.custom-memory-allocation',
-		defaultMessage: 'Custom memory allocation',
-	},
 	javaArguments: {
 		id: 'instance.settings.tabs.java.java-arguments',
 		defaultMessage: 'Java arguments',
-	},
-	customJavaArguments: {
-		id: 'instance.settings.tabs.java.custom-java-arguments',
-		defaultMessage: 'Custom Java arguments',
 	},
 	enterJavaArguments: {
 		id: 'instance.settings.tabs.java.enter-java-arguments',
 		defaultMessage: 'Enter Java arguments...',
 	},
 	javaEnvironmentVariables: {
-		id: 'instance.settings.tabs.java.environment-variables',
+		id: 'instance.settings.tabs.java.java-environment-variables',
 		defaultMessage: 'Environment variables',
-	},
-	customEnvironmentVariables: {
-		id: 'instance.settings.tabs.java.custom-environment-variables',
-		defaultMessage: 'Custom environment variables',
 	},
 	enterEnvironmentVariables: {
 		id: 'instance.settings.tabs.java.enter-environment-variables',
 		defaultMessage: 'Enter environmental variables...',
-	},
-	hooks: {
-		id: 'instance.settings.tabs.java.hooks',
-		defaultMessage: 'Hooks',
 	},
 })
 </script>
@@ -196,14 +184,19 @@ const messages = defineMessages({
 <template>
 	<div>
 		<JavaDetectionModal ref="javaDetectionModal" @submit="(val) => (javaPath = val.path)" />
-		<h2 class="m-0 mb-2 text-lg font-extrabold text-contrast block">
-			{{ formatMessage(messages.javaInstallation) }}
-		</h2>
-		<Checkbox
-			v-model="overrideJavaInstall"
-			:label="formatMessage(messages.customJavaInstallation)"
-			class="mb-2"
-		/>
+		<div class="mb-2 flex items-center justify-between gap-2">
+			<h2 class="m-0 text-lg font-extrabold text-contrast">
+				{{ formatMessage(messages.javaInstallation) }}
+			</h2>
+			<ButtonStyled v-if="isJavaPathModified" type="transparent">
+				<button
+					v-tooltip="'Сбросить к значению по умолчанию'"
+					@click="javaPath = defaultJavaPath"
+				>
+					<RotateCounterClockwiseIcon />
+				</button>
+			</ButtonStyled>
+		</div>
 		<div class="flex gap-4 p-4 bg-bg rounded-2xl">
 			<div class="flex gap-3 items-start flex-1 min-w-0">
 				<div
@@ -212,16 +205,25 @@ const messages = defineMessages({
 					<CoffeeIcon />
 				</div>
 				<div class="flex flex-col gap-2 flex-1 min-w-0">
-					<span class="font-semibold leading-none mt-2"
-						>Java {{ optimalJava?.parsed_version }}</span
-					>
+					<div class="mt-2 flex flex-wrap items-center gap-2">
+						<span class="font-semibold leading-none">
+							Рекомендуемая для этой версии: Java {{ optimalJava?.parsed_version }}
+						</span>
+						<span
+							v-if="copiedPath"
+							class="text-xs font-medium text-green"
+						>
+							Путь скопирован!
+						</span>
+					</div>
 					<div class="flex gap-2 items-center">
 						<StyledInput
+							v-tooltip="copiedPath ? 'Скопировано!' : 'Копировать путь'"
 							:model-value="activePath"
-							:disabled="!overrideJavaInstall"
 							autocomplete="off"
 							:placeholder="formatMessage(messages.javaPathPlaceholder)"
-							wrapper-class="flex-1 min-w-0"
+							wrapper-class="flex-1 min-w-0 cursor-pointer"
+							@click="copyJavaPath"
 							@update:model-value="(val) => (javaPath = String(val))"
 						/>
 						<ButtonStyled
@@ -235,9 +237,10 @@ const messages = defineMessages({
 							color-fill="text"
 						>
 							<button
-								:disabled="!overrideJavaInstall || testingJava"
+								v-tooltip="javaTestResult === true ? 'Java валидна' : 'Java не найдена или не подходит'"
+								:disabled="testingJava"
 								@click="testJavaInstallation(activePath, optimalJava?.parsed_version, true)"
-								@mouseenter="overrideJavaInstall && (hoveringTest = true)"
+								@mouseenter="hoveringTest = true"
 								@mouseleave="hoveringTest = false"
 							>
 								<SpinnerIcon v-if="testingJava" class="animate-spin h-4 w-4" />
@@ -246,11 +249,11 @@ const messages = defineMessages({
 									class="h-4 w-4"
 								/>
 								<XCircleIcon v-else-if="javaTestResult !== true && !hoveringTest" class="h-4 w-4" />
-								<RefreshCwIcon v-else-if="overrideJavaInstall" class="h-4 w-4" />
+								<RefreshCwIcon v-else class="h-4 w-4" />
 							</button>
 						</ButtonStyled>
 					</div>
-					<div v-if="overrideJavaInstall" class="flex gap-2">
+					<div class="flex gap-2">
 						<ButtonStyled>
 							<button @click="handleDetectJava">
 								<SearchIcon />
@@ -267,18 +270,23 @@ const messages = defineMessages({
 				</div>
 			</div>
 		</div>
-		<h2 class="mt-4 mb-1 text-lg font-extrabold text-contrast block">
-			{{ formatMessage(messages.javaMemory) }}
-		</h2>
-		<Checkbox
-			v-model="overrideMemorySettings"
-			:label="formatMessage(messages.customMemoryAllocation)"
-			class="mb-2"
-		/>
+
+		<div class="mt-4 mb-2 flex items-center justify-between gap-2">
+			<h2 class="m-0 text-lg font-extrabold text-contrast">
+				{{ formatMessage(messages.javaMemory) }}
+			</h2>
+			<ButtonStyled v-if="isMemoryModified" type="transparent">
+				<button
+					v-tooltip="'Сбросить к значению по умолчанию'"
+					@click="memory = { maximum: globalSettings.memory.maximum }"
+				>
+					<RotateCounterClockwiseIcon />
+				</button>
+			</ButtonStyled>
+		</div>
 		<Slider
 			id="max-memory"
 			v-model="memory.maximum"
-			:disabled="!overrideMemorySettings"
 			:min="512"
 			:max="maxMemory"
 			:step="64"
@@ -286,35 +294,45 @@ const messages = defineMessages({
 			:snap-range="512"
 			unit="MB"
 		/>
-		<h2 class="mt-4 mb-1 text-lg font-extrabold text-contrast block">
-			{{ formatMessage(messages.javaArguments) }}
-		</h2>
-		<Checkbox
-			v-model="overrideJavaArgs"
-			:label="formatMessage(messages.customJavaArguments)"
-			class="my-2"
-		/>
+
+		<div class="mt-4 mb-2 flex items-center justify-between gap-2">
+			<h2 class="m-0 text-lg font-extrabold text-contrast">
+				{{ formatMessage(messages.javaArguments) }}
+			</h2>
+			<ButtonStyled v-if="isJavaArgsModified" type="transparent">
+				<button
+					v-tooltip="'Сбросить к значению по умолчанию'"
+					@click="javaArgs = defaultArgsStr"
+				>
+					<RotateCounterClockwiseIcon />
+				</button>
+			</ButtonStyled>
+		</div>
 		<StyledInput
 			id="java-args"
 			v-model="javaArgs"
 			autocomplete="off"
-			:disabled="!overrideJavaArgs"
 			:placeholder="formatMessage(messages.enterJavaArguments)"
 			wrapper-class="w-full"
 		/>
-		<h2 class="mt-4 mb-1 text-lg font-extrabold text-contrast block">
-			{{ formatMessage(messages.javaEnvironmentVariables) }}
-		</h2>
-		<Checkbox
-			v-model="overrideEnvVars"
-			:label="formatMessage(messages.customEnvironmentVariables)"
-			class="mb-2"
-		/>
+
+		<div class="mt-4 mb-2 flex items-center justify-between gap-2">
+			<h2 class="m-0 text-lg font-extrabold text-contrast">
+				{{ formatMessage(messages.javaEnvironmentVariables) }}
+			</h2>
+			<ButtonStyled v-if="isEnvVarsModified" type="transparent">
+				<button
+					v-tooltip="'Сбросить к значению по умолчанию'"
+					@click="envVars = defaultEnvStr"
+				>
+					<RotateCounterClockwiseIcon />
+				</button>
+			</ButtonStyled>
+		</div>
 		<StyledInput
 			id="env-vars"
 			v-model="envVars"
 			autocomplete="off"
-			:disabled="!overrideEnvVars"
 			:placeholder="formatMessage(messages.enterEnvironmentVariables)"
 			wrapper-class="w-full"
 		/>

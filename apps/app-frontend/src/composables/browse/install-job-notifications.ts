@@ -11,6 +11,7 @@ import { computed, ref } from 'vue'
 import type { Router } from 'vue-router'
 
 import { useAppSettings } from '@/composables/use-app-settings.ts'
+import { install_job_listener } from '@/helpers/events'
 import {
 	install_job_dismiss,
 	install_job_list,
@@ -23,7 +24,6 @@ import {
 	type InstallProgress,
 } from '@/helpers/install'
 import { get_many as getInstances } from '@/helpers/instance'
-import { install_job_listener } from '@/helpers/events'
 import { injectAppEvents } from '@/providers/app-events'
 
 const messages = defineMessages({
@@ -239,6 +239,7 @@ export async function useInstallJobNotifications(opts: {
 	const { formatMessage } = useVIntl()
 	const appSettings = useAppSettings()
 	const jobs = ref<InstallJobSnapshot[]>([])
+	const completedJobs = ref<InstallJobSnapshot[]>([])
 	const iconUrls = ref<Record<string, string | null>>({})
 	const instanceNames = ref<Record<string, string>>({})
 	const copiedJobIds = ref<Set<string>>(new Set())
@@ -635,6 +636,13 @@ export async function useInstallJobNotifications(opts: {
 			return
 		}
 
+		if (job.status === 'succeeded') {
+			completedJobs.value = [
+				job,
+				...completedJobs.value.filter((item) => item.job_id !== job.job_id),
+			].slice(0, 15)
+		}
+
 		setJobs([...jobs.value.filter((item) => item.job_id !== job.job_id), job])
 		opts.onChange()
 		void refreshMetadata()
@@ -647,6 +655,12 @@ export async function useInstallJobNotifications(opts: {
 	return {
 		active: computed(() => activeJobs.value.length > 0),
 		title: computed(() => formatMessage(messages.installs)),
+		jobs,
+		completedJobs,
+		getJobTitle: getTitle,
+		clearCompleted: () => {
+			completedJobs.value = []
+		},
 		progressItems,
 		terminalNotifications,
 		refresh,

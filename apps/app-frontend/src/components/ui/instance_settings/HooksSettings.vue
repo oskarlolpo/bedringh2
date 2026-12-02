@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { RotateCounterClockwiseIcon } from '@modrinth/assets'
 import {
-	Checkbox,
+	ButtonStyled,
 	defineMessages,
 	injectNotificationManager,
 	StyledInput,
@@ -21,31 +22,40 @@ const { instance } = injectInstanceSettings()
 
 const globalSettings = (await get().catch(handleError)) as AppSettings
 
-const overrideHooks = ref(
-	!!instance.value.hooks.pre_launch ||
-		!!instance.value.hooks.wrapper ||
-		!!instance.value.hooks.post_exit,
+const hooks = ref<Hooks>({
+	pre_launch: instance.value.hooks.pre_launch ?? globalSettings.hooks.pre_launch ?? '',
+	wrapper: instance.value.hooks.wrapper ?? globalSettings.hooks.wrapper ?? '',
+	post_exit: instance.value.hooks.post_exit ?? globalSettings.hooks.post_exit ?? '',
+})
+
+const isPreLaunchModified = computed(
+	() => (hooks.value.pre_launch ?? '') !== (globalSettings.hooks.pre_launch ?? ''),
 )
-const hooks = ref(instance.value.hooks ?? globalSettings.hooks)
+const isWrapperModified = computed(
+	() => (hooks.value.wrapper ?? '') !== (globalSettings.hooks.wrapper ?? ''),
+)
+const isPostExitModified = computed(
+	() => (hooks.value.post_exit ?? '') !== (globalSettings.hooks.post_exit ?? ''),
+)
 
 const editInstanceObject = computed(() => {
-	const editInstancePatch: {
-		hooks?: Hooks
-	} = {}
-
-	// When hooks are not overridden per-instance, we want to clear them
-	editInstancePatch.hooks = overrideHooks.value ? hooks.value : {}
-
-	return editInstancePatch
+	return {
+		hooks: {
+			pre_launch: isPreLaunchModified.value ? hooks.value.pre_launch || null : null,
+			wrapper: isWrapperModified.value ? hooks.value.wrapper || null : null,
+			post_exit: isPostExitModified.value ? hooks.value.post_exit || null : null,
+		} as Hooks,
+	}
 })
 
 watch(
-	[overrideHooks, hooks],
+	hooks,
 	async () => {
 		await edit(instance.value.id, editInstanceObject.value)
 	},
 	{ deep: true },
 )
+
 const messages = defineMessages({
 	hooks: {
 		id: 'instance.settings.tabs.hooks.title',
@@ -55,10 +65,6 @@ const messages = defineMessages({
 		id: 'instance.settings.tabs.hooks.description',
 		defaultMessage:
 			'Hooks allow advanced users to run certain system commands before and after launching the game.',
-	},
-	customHooks: {
-		id: 'instance.settings.tabs.hooks.custom-hooks',
-		defaultMessage: 'Custom launch hooks',
 	},
 	preLaunch: {
 		id: 'instance.settings.tabs.hooks.pre-launch',
@@ -101,22 +107,30 @@ const messages = defineMessages({
 
 <template>
 	<div>
-		<h2 class="m-0 m-0 text-lg font-semibold text-contrast">
+		<h2 class="m-0 text-lg font-semibold text-contrast">
 			{{ formatMessage(messages.hooks) }}
 		</h2>
-		<Checkbox v-model="overrideHooks" :label="formatMessage(messages.customHooks)" class="my-2.5" />
-		<p class="m-0">
+		<p class="m-0 mt-1">
 			{{ formatMessage(messages.hooksDescription) }}
 		</p>
 
-		<h2 class="mt-6 m-0 text-lg font-semibold text-contrast">
-			{{ formatMessage(messages.preLaunch) }}
-		</h2>
+		<div class="mt-6 flex items-center justify-between gap-2">
+			<h2 class="m-0 text-lg font-semibold text-contrast">
+				{{ formatMessage(messages.preLaunch) }}
+			</h2>
+			<ButtonStyled v-if="isPreLaunchModified" type="transparent">
+				<button
+					v-tooltip="'Сбросить к значению по умолчанию'"
+					@click="hooks.pre_launch = globalSettings.hooks.pre_launch ?? ''"
+				>
+					<RotateCounterClockwiseIcon />
+				</button>
+			</ButtonStyled>
+		</div>
 		<StyledInput
 			id="pre-launch"
 			v-model="hooks.pre_launch"
 			autocomplete="off"
-			:disabled="!overrideHooks"
 			:placeholder="formatMessage(messages.preLaunchEnter)"
 			wrapper-class="w-full my-2.5"
 		/>
@@ -124,14 +138,23 @@ const messages = defineMessages({
 			{{ formatMessage(messages.preLaunchDescription) }}
 		</p>
 
-		<h2 class="mt-6 m-0 text-lg font-semibold text-contrast">
-			{{ formatMessage(messages.wrapper) }}
-		</h2>
+		<div class="mt-6 flex items-center justify-between gap-2">
+			<h2 class="m-0 text-lg font-semibold text-contrast">
+				{{ formatMessage(messages.wrapper) }}
+			</h2>
+			<ButtonStyled v-if="isWrapperModified" type="transparent">
+				<button
+					v-tooltip="'Сбросить к значению по умолчанию'"
+					@click="hooks.wrapper = globalSettings.hooks.wrapper ?? ''"
+				>
+					<RotateCounterClockwiseIcon />
+				</button>
+			</ButtonStyled>
+		</div>
 		<StyledInput
 			id="wrapper"
 			v-model="hooks.wrapper"
 			autocomplete="off"
-			:disabled="!overrideHooks"
 			:placeholder="formatMessage(messages.wrapperEnter)"
 			wrapper-class="w-full my-2.5"
 		/>
@@ -139,14 +162,23 @@ const messages = defineMessages({
 			{{ formatMessage(messages.wrapperDescription) }}
 		</p>
 
-		<h2 class="mt-6 m-0 text-lg font-semibold text-contrast">
-			{{ formatMessage(messages.postExit) }}
-		</h2>
+		<div class="mt-6 flex items-center justify-between gap-2">
+			<h2 class="m-0 text-lg font-semibold text-contrast">
+				{{ formatMessage(messages.postExit) }}
+			</h2>
+			<ButtonStyled v-if="isPostExitModified" type="transparent">
+				<button
+					v-tooltip="'Сбросить к значению по умолчанию'"
+					@click="hooks.post_exit = globalSettings.hooks.post_exit ?? ''"
+				>
+					<RotateCounterClockwiseIcon />
+				</button>
+			</ButtonStyled>
+		</div>
 		<StyledInput
 			id="post-exit"
 			v-model="hooks.post_exit"
 			autocomplete="off"
-			:disabled="!overrideHooks"
 			:placeholder="formatMessage(messages.postExitEnter)"
 			wrapper-class="w-full my-2.5"
 		/>

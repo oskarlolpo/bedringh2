@@ -15,10 +15,20 @@ export type GameInstance = {
 	loader_version?: string
 
 	groups: string[]
+	synced_options: {
+		resource_packs: boolean
+		data_packs: boolean
+		game_options: boolean
+		command_history: boolean
+		multiplayer_servers: boolean
+		creative_hotbars: boolean
+		screenshots: boolean
+	}
 
 	link?: InstanceLink | null
 	shared_instance?: SharedInstanceAttachment | null
 	quarantined: boolean
+	content_locked?: boolean
 	update_channel: ReleaseChannel
 
 	created: Date
@@ -151,10 +161,7 @@ type MemorySettings = {
 	maximum: number
 }
 
-type WindowSize = {
-	width: number
-	height: number
-}
+export type WindowSize = [number, number]
 
 type Hooks = {
 	pre_launch?: string
