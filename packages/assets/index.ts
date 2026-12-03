@@ -70,6 +70,7 @@ import _PanelLeftCloseIcon from './icons/panel-left-close.svg?component'
 import _PanelLeftOpenIcon from './icons/panel-left-open.svg?component'
 import _PanelRightCloseIcon from './icons/panel-right-close.svg?component'
 import _PanelRightOpenIcon from './icons/panel-right-open.svg?component'
+import _ShredderIcon from './icons/shredder.svg?component'
 // Tag icon helpers - import maps from generated-icons
 import type { IconComponent } from './generated-icons'
 import { categoryIconMap, loaderIconMap } from './generated-icons'
@@ -147,6 +148,7 @@ export const PanelLeftCloseIcon = _PanelLeftCloseIcon
 export const PanelLeftOpenIcon = _PanelLeftOpenIcon
 export const PanelRightCloseIcon = _PanelRightCloseIcon
 export const PanelRightOpenIcon = _PanelRightOpenIcon
+export const ShredderIcon = _ShredderIcon
 
 export * from './generated-icons'
 export { TagCategoryZapIcon as BoltIcon } from './generated-icons'
