@@ -1,21 +1,33 @@
 <template>
 	<ContentDiffModal
 		ref="modal"
-		:header="formatMessage(messages.updateToPlay)"
-		:admonition-header="formatMessage(messages.updateRequired)"
-		:description="instance ? formatMessage(messages.description, { name: instance.name }) : ''"
+		:header="formatMessage(isOwner ? messages.ownerUpdateHeader : messages.updateToPlay)"
+		:admonition-header="
+			formatMessage(isOwner ? messages.ownerUpdateAdmonitionHeader : messages.updateRequired)
+		"
+		:description="isOwner ? formatMessage(messages.ownerUpdateDescription) : undefined"
+		:offer-sandbox="offerSandbox"
 		:diffs="diffs"
 		:confirm-label="formatMessage(commonMessages.updateButton)"
 		:confirm-icon="DownloadIcon"
 		:added-label="formatMessage(messages.addedLabel)"
 		:removed-label="formatMessage(messages.removedLabel)"
-		show-report-button
-		show-external-warnings
+		:show-report-button="!isOwner"
+		:show-external-warnings="!isOwner"
 		:external-warning-description="formatMessage(messages.externalWarningDescription)"
-		@confirm="update"
+		@confirm="update(false)"
+		@sandbox="update(true)"
 		@cancel="emit('cancel')"
 		@report="emit('report', $event)"
-	/>
+	>
+		<template v-if="instance && !isOwner" #description>
+			<IntlFormatted :message-id="messages.description" :values="{ name: instance.name }">
+				<template #name="{ children }">
+					<span class="font-medium"><component :is="() => children" /></span>
+				</template>
+			</IntlFormatted>
+		</template>
+	</ContentDiffModal>
 </template>
 
 <script setup lang="ts">
@@ -25,10 +37,13 @@ import {
 	type ContentDiffItem,
 	ContentDiffModal,
 	defineMessages,
+	IntlFormatted,
 	useVIntl,
 } from '@modrinth/ui'
 import { computed, ref } from 'vue'
 
+import { enableInstanceSandbox } from '@/features/sandbox/enable-instance-sandbox'
+import { useOfferSandbox } from '@/features/sandbox/use-offer-sandbox'
 import {
 	getSharedInstanceUnavailableReason,
 	install_update_shared_instance,
@@ -52,11 +67,13 @@ const emit = defineEmits<{
 }>()
 const modal = ref<InstanceType<typeof ContentDiffModal>>()
 const instance = ref<GameInstance | null>(null)
+const offerSandbox = useOfferSandbox(() => instance.value?.sandbox)
 const preview = ref<SharedInstanceUpdatePreview | null>(null)
 const onComplete = ref<UpdateCompleteCallback>(() => {})
 const { formatMessage } = useVIntl()
 const appEvents = injectAppEvents()
 const { notifySharedInstanceError } = useSharedInstanceErrors()
+const isOwner = computed(() => instance.value?.shared_instance?.role === 'owner')
 const diffs = computed<ContentDiffItem[]>(
 	() =>
 		preview.value?.diffs
@@ -69,16 +86,18 @@ const diffs = computed<ContentDiffItem[]>(
 				currentVersionName: diff.currentVersionName ?? undefined,
 				newVersionName: diff.newVersionName ?? undefined,
 				fileCount: diff.configFileCount ?? undefined,
+				fileNames: diff.configFileNames ?? undefined,
 				disabled: diff.disabled,
 				external: diff.type === 'added' && !diff.projectId && !!diff.fileName,
 			})) ?? [],
 )
 
-async function update() {
+async function update(sandbox: boolean) {
 	let successful = false
 	emit('accepted')
 	try {
 		if (instance.value) {
+			if (sandbox) await enableInstanceSandbox(instance.value.id)
 			const job = await install_update_shared_instance(instance.value.id)
 			await wait_for_install_job(appEvents, job.job_id)
 			await onComplete.value()
@@ -119,7 +138,20 @@ const messages = defineMessages({
 	description: {
 		id: 'app.modal.update-to-play.update-required-description',
 		defaultMessage:
-			'An update is required to play {name}. Please update to latest version to launch the game.',
+			'An update is required to play <name>{name}</name>. Please update to the latest version to launch the game.',
+	},
+	ownerUpdateHeader: {
+		id: 'app.modal.update-to-play.owner-header',
+		defaultMessage: 'Update available',
+	},
+	ownerUpdateAdmonitionHeader: {
+		id: 'app.modal.update-to-play.owner-admonition-header',
+		defaultMessage: 'Pushed from another installation',
+	},
+	ownerUpdateDescription: {
+		id: 'app.modal.update-to-play.owner-description',
+		defaultMessage:
+			'These changes were pushed from another Modrinth App installation. Unpushed changes to shared content on this installation will be replaced.',
 	},
 	addedLabel: {
 		id: 'app.modal.update-to-play.shared-instance-added-label',

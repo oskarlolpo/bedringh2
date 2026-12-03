@@ -128,6 +128,15 @@ fn main() {
         .expect("Failed to initialize multi-threaded tokio runtime");
     tauri::async_runtime::set(_tokio_runtime.handle().clone());
 
+    match modrinth_sandbox::helper::run_default() {
+        Ok(true) => return,
+        Ok(false) => {}
+        Err(error) => {
+            eprintln!("Error running sandbox helper: {error:?}");
+            std::process::exit(1);
+        }
+    }
+
     let tauri_context = tauri::generate_context!();
 
     let _log_guard = theseus::start_logger(&tauri_context.config().identifier);

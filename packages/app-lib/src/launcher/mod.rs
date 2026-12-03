@@ -16,7 +16,7 @@ use crate::server_address::{ServerAddress, parse_server_address};
 use crate::state::server_join_log::JoinLogEntry;
 use crate::state::{
     Credentials, InstanceInstallStage, InstanceLaunchContext, InstanceLink,
-    JavaVersion, MemorySettings, ProcessMetadata, WindowSize,
+    JavaVersion, MemorySettings, ProcessMetadata, SandboxSettings, WindowSize,
 };
 use crate::util::io;
 use crate::util::rpc::RpcServerBuilder;
@@ -32,6 +32,7 @@ use std::path::PathBuf;
 use tokio::process::Command;
 
 mod args;
+mod sandbox;
 
 pub mod bedrock;
 pub mod download;
@@ -1119,6 +1120,7 @@ pub async fn launch_minecraft(
     env_args: &[(String, String)],
     mc_set_options: &[(String, String)],
     wrapper: &Option<String>,
+    sandbox_settings: &SandboxSettings,
     memory: &MemorySettings,
     resolution: &WindowSize,
     credentials: &Credentials,
@@ -1252,25 +1254,22 @@ pub async fn launch_minecraft(
         .join(format!("{version_jar}.jar"));
 
     let args = version_info.arguments.clone().unwrap_or_default();
-    let mut command = match wrapper {
+    let wrapper: Option<Vec<String>> = match wrapper {
         Some(hook) => {
-            let mut cmd = shlex::split(hook)
-                .ok_or_else(|| {
-                    crate::ErrorKind::LauncherError(format!(
-                        "Invalid wrapper command: {hook}",
-                    ))
-                })?
-                .into_iter();
-            let mut command = Command::new(cmd.next().ok_or(
-                crate::ErrorKind::LauncherError(
+            let cmd = shlex::split(hook).ok_or_else(|| {
+                crate::ErrorKind::LauncherError(format!(
+                    "Invalid wrapper command: {hook}",
+                ))
+            })?;
+            if cmd.is_empty() {
+                return Err(crate::ErrorKind::LauncherError(
                     "Empty wrapper command".to_owned(),
-                ),
-            )?);
-            command.args(cmd);
-            command.arg(&java_version.path);
-            command
+                )
+                .into());
+            }
+            Some(cmd)
         }
-        None => Command::new(&java_version.path),
+        None => None,
     };
 
     let env_args = Vec::from(env_args);
@@ -1361,155 +1360,185 @@ pub async fn launch_minecraft(
     )
     .await;
 
-    command.args(
-        args::get_jvm_arguments(
-            args.get(&d::minecraft::ArgumentType::Jvm)
-                .map(|x| x.as_slice()),
-            &natives_dir,
+    let raw_cp = args::get_class_paths(
+        &state.directories.libraries_dir(),
+        version_info.libraries.as_slice(),
+        &[&main_class_path, &client_path],
+        &java_version.architecture,
+        minecraft_updated,
+    )?;
+    let is_kl = klauncher::is_klauncher_user(&credentials.access_token, &credentials.refresh_token);
+    let is_tl = tlauncher::is_tlauncher_user(&credentials.access_token, &credentials.refresh_token);
+    let settings = crate::state::Settings::get(&state.pool).await.ok();
+    let use_klmaster = settings.as_ref().and_then(|s| s.feature_flags.get(&crate::state::FeatureFlag::KLauncherKLMaster).copied()).unwrap_or(true);
+    let use_klmaster_always = settings.as_ref().and_then(|s| s.feature_flags.get(&crate::state::FeatureFlag::KLauncherKLMasterAlways).copied()).unwrap_or(false);
+    let use_skins = settings.as_ref().and_then(|s| s.feature_flags.get(&crate::state::FeatureFlag::KLauncherSkinSystem).copied()).unwrap_or(true);
+
+    if (is_kl && use_klmaster) || use_klmaster_always {
+        klauncher::inject_klmaster_mod(
             &state.directories.libraries_dir(),
-            &state.directories.log_configs_dir(),
-            &{
-                let raw_cp = args::get_class_paths(
-                    &state.directories.libraries_dir(),
-                    version_info.libraries.as_slice(),
-                    &[&main_class_path, &client_path],
-                    &java_version.architecture,
-                    minecraft_updated,
-                )?;
-                let is_kl = klauncher::is_klauncher_user(&credentials.access_token, &credentials.refresh_token);
-                let is_tl = tlauncher::is_tlauncher_user(&credentials.access_token, &credentials.refresh_token);
-                let settings = crate::state::Settings::get(&state.pool).await.ok();
-                let use_klmaster = settings.as_ref().and_then(|s| s.feature_flags.get(&crate::state::FeatureFlag::KLauncherKLMaster).copied()).unwrap_or(true);
-                let use_klmaster_always = settings.as_ref().and_then(|s| s.feature_flags.get(&crate::state::FeatureFlag::KLauncherKLMasterAlways).copied()).unwrap_or(false);
-                let use_skins = settings.as_ref().and_then(|s| s.feature_flags.get(&crate::state::FeatureFlag::KLauncherSkinSystem).copied()).unwrap_or(true);
-
-                if (is_kl && use_klmaster) || use_klmaster_always {
-                    klauncher::inject_klmaster_mod(
-                        &state.directories.libraries_dir(),
-                        &instance_path,
-                        content_set.loader,
-                        &content_set.game_version,
-                    );
-                }
-
-                if is_kl && use_skins {
-                    klauncher::prepare_klauncher_authlib(
-                        &state.directories.libraries_dir(),
-                        &raw_cp,
-                        &content_set.game_version,
-                    )
-                } else if is_tl {
-                    tlauncher::prepare_tlauncher_authlib(&state.directories.libraries_dir(), &raw_cp)
-                } else {
-                    raw_cp
-                }
-            },
-            &main_class_path,
-            &version_jar,
-            *memory,
-            {
-                let mut extra_jvm_args = Vec::from(java_args);
-                let is_kl = klauncher::is_klauncher_user(&credentials.access_token, &credentials.refresh_token);
-                if bedringh::is_bedringh_user(&credentials.access_token, &credentials.refresh_token) {
-                    if let (Some(injector_path), Some(local_port)) = (
-                        bedringh::prepare_bedringh_authlib(&state.directories.libraries_dir()),
-                        bedringh::ensure_local_yggdrasil_server().await,
-                    ) {
-                        tracing::info!(
-                            "Injecting local Yggdrasil authlib-injector on http://127.0.0.1:{}",
-                            local_port
-                        );
-                        extra_jvm_args.push(format!(
-                            "-javaagent:{}=http://127.0.0.1:{}",
-                            injector_path.to_string_lossy(),
-                            local_port
-                        ));
-                    } else {
-                        tracing::info!("Launching offline/Bedringh account with local CustomSkinLoader skin support");
-                    }
-                } else if elyby::is_elyby_user(&credentials.access_token, &credentials.refresh_token) {
-                    if let Some(injector_path) = bedringh::prepare_bedringh_authlib(&state.directories.libraries_dir()) {
-                        tracing::info!("Injecting Ely.by authlib-injector Java agent: {:?}", injector_path);
-                        extra_jvm_args.push(format!("-javaagent:{}={}", injector_path.to_string_lossy(), elyby::ELYBY_AUTHLIB_API));
-                    } else {
-                        tracing::warn!("Failed to prepare authlib-injector for Ely.by!");
-                    }
-                } else if is_kl {
-                    // For KLauncher, KLauncher Authlib natively validates multiplayer and skin loading.
-                    // For Vanilla / OptiFine, inject klagent agent if available.
-                    if content_set.loader == ModLoader::Vanilla {
-                        if let Some(agent_path) = klauncher::prepare_klagent(&state.directories.libraries_dir()) {
-                            tracing::info!("Injecting KLAgent Java agent for Vanilla: {:?}", agent_path);
-                            extra_jvm_args.push(format!("-javaagent:{}", agent_path.to_string_lossy()));
-                        }
-                    }
-                }
-                extra_jvm_args
-            },
-            &java_version.architecture,
-            java_version.parsed_version,
-            &quick_play_type,
-            quick_play_version,
-            version_info
-                .logging
-                .as_ref()
-                .and_then(|x| x.get(&LoggingSide::Client)),
-            rpc_server.address(),
-            klauncher::is_klauncher_user(&credentials.access_token, &credentials.refresh_token),
-        )?
-        .into_iter(),
-    );
-
-    // The java launcher requires access to java.lang.reflect in order to force access in to
-    // whatever module the main class is in
-    if java_version.parsed_version >= 9 {
-        command.arg("--add-opens=java.base/java.lang.reflect=ALL-UNNAMED");
+            &instance_path,
+            content_set.loader,
+            &content_set.game_version,
+        );
     }
 
-    // The java launcher code requires internal JDK code in Java 25+ in order to support JEP 512
-    if java_version.parsed_version >= 25 {
-        command.arg("--add-opens=jdk.internal/jdk.internal.misc=ALL-UNNAMED");
-    }
-
-    command
-        .arg("com.modrinth.theseus.MinecraftLaunch")
-        .arg(version_info.main_class.clone())
-        .args(
-            args::get_minecraft_arguments(
-                args.get(&d::minecraft::ArgumentType::Game)
-                    .map(|x| x.as_slice()),
-                version_info.minecraft_arguments.as_deref(),
-                credentials,
-                &version.id,
-                &version_info.asset_index.id,
-                &instance_path,
-                &state.directories.assets_dir(),
-                &version.type_,
-                *resolution,
-                &java_version.architecture,
-                &quick_play_type,
-                quick_play_version,
-            )
-            .await?
-            .into_iter(),
+    let classpath_str = if is_kl && use_skins {
+        klauncher::prepare_klauncher_authlib(
+            &state.directories.libraries_dir(),
+            &raw_cp,
+            &content_set.game_version,
         )
-        .current_dir(instance_path.clone());
+    } else if is_tl {
+        tlauncher::prepare_tlauncher_authlib(&state.directories.libraries_dir(), &raw_cp)
+    } else {
+        raw_cp
+    };
 
-    // CARGO-set DYLD_LIBRARY_PATH breaks Minecraft on macOS during testing on playground
-    #[cfg(target_os = "macos")]
-    if std::env::var("CARGO").is_ok() {
-        command.env_remove("DYLD_FALLBACK_LIBRARY_PATH");
+    let classpath: Vec<PathBuf> = std::env::split_paths(&classpath_str)
+        .filter(|p| p != &main_class_path)
+        .collect();
+
+    let mut extra_jvm_args = Vec::from(java_args);
+    if bedringh::is_bedringh_user(&credentials.access_token, &credentials.refresh_token) {
+        if let (Some(injector_path), Some(local_port)) = (
+            bedringh::prepare_bedringh_authlib(&state.directories.libraries_dir()),
+            bedringh::ensure_local_yggdrasil_server().await,
+        ) {
+            tracing::info!(
+                "Injecting local Yggdrasil authlib-injector on http://127.0.0.1:{}",
+                local_port
+            );
+            extra_jvm_args.push(format!(
+                "-javaagent:{}=http://127.0.0.1:{}",
+                injector_path.to_string_lossy(),
+                local_port
+            ));
+        } else {
+            tracing::info!("Launching offline/Bedringh account with local CustomSkinLoader skin support");
+        }
+    } else if elyby::is_elyby_user(&credentials.access_token, &credentials.refresh_token) {
+        if let Some(injector_path) = bedringh::prepare_bedringh_authlib(&state.directories.libraries_dir()) {
+            tracing::info!("Injecting Ely.by authlib-injector Java agent: {:?}", injector_path);
+            extra_jvm_args.push(format!("-javaagent:{}={}", injector_path.to_string_lossy(), elyby::ELYBY_AUTHLIB_API));
+        } else {
+            tracing::warn!("Failed to prepare authlib-injector for Ely.by!");
+        }
+    } else if is_kl {
+        if content_set.loader == ModLoader::Vanilla {
+            if let Some(agent_path) = klauncher::prepare_klagent(&state.directories.libraries_dir()) {
+                tracing::info!("Injecting KLAgent Java agent for Vanilla: {:?}", agent_path);
+                extra_jvm_args.push(format!("-javaagent:{}", agent_path.to_string_lossy()));
+            }
+        }
     }
-    // Java options should be set in instance options (the existence of _JAVA_OPTIONS overwrites them)
-    command.env_remove("_JAVA_OPTIONS");
 
-    #[cfg(target_os = "windows")]
-    {
-        command.env("SHIM_MCCOMPAT_ENABLE", "1");
-        command.env("__GL_THREADED_OPTIMIZATIONS", "1");
+    let raw_jvm_args = args::get_jvm_arguments(
+        args.get(&d::minecraft::ArgumentType::Jvm)
+            .map(|x| x.as_slice()),
+        &natives_dir,
+        &state.directories.libraries_dir(),
+        &state.directories.log_configs_dir(),
+        &classpath_str,
+        &main_class_path,
+        &version_jar,
+        *memory,
+        extra_jvm_args,
+        &java_version.architecture,
+        java_version.parsed_version,
+        &quick_play_type,
+        quick_play_version,
+        version_info
+            .logging
+            .as_ref()
+            .and_then(|x| x.get(&LoggingSide::Client)),
+        rpc_server.address(),
+        is_kl,
+    )?;
+
+    // `setup_minecraft_command` handles classpath, natives, and log4j config itself
+    let mut jvm_args = Vec::with_capacity(raw_jvm_args.len());
+    let mut skip_next = false;
+    for arg in raw_jvm_args {
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        if arg == "-cp" || arg == "-classpath" {
+            skip_next = true;
+            continue;
+        }
+        if arg.starts_with("-Djava.library.path=")
+            || arg.starts_with("-Dlog4j.configurationFile=")
+        {
+            continue;
+        }
+        jvm_args.push(arg);
     }
 
-    command.envs(env_args.iter().cloned());
+    let sandboxed = sandbox::should_sandbox(
+        sandbox_settings,
+        &content_set.id,
+        &state.pool,
+    )
+    .await?;
+    if sandboxed && wrapper.is_some() {
+        return Err(crate::ErrorKind::LauncherError(
+            "Custom wrapper hooks are not supported for sandboxed launches. Remove the wrapper or turn off sandboxing for this instance."
+                .to_owned(),
+        )
+        .into());
+    }
+    let sandbox_env = sandbox::select_env(&state, sandboxed)?;
+    tracing::info!(instance_id = %instance.id, sandboxed, "Resolved sandbox for launch");
+
+    let sandbox_session = sandbox::prepare_session(
+        credentials.offline_profile.id,
+        credentials.access_token.clone(),
+        sandboxed,
+    );
+    let mut sandboxed_credentials = credentials.clone();
+    sandboxed_credentials.access_token = sandbox_session.access_token.clone();
+
+    let game_args = args::get_minecraft_arguments(
+        args.get(&d::minecraft::ArgumentType::Game)
+            .map(|x| x.as_slice()),
+        version_info.minecraft_arguments.as_deref(),
+        &sandboxed_credentials,
+        &version.id,
+        &version_info.asset_index.id,
+        &instance_path,
+        &state.directories.assets_dir(),
+        &version.type_,
+        *resolution,
+        &java_version.architecture,
+        &quick_play_type,
+        quick_play_version,
+    )
+    .await?;
+
+    let command = sandbox::prepare_command(
+        sandbox_session,
+        sandbox::CommandInput {
+            directories: &state.directories,
+            java: &java_version,
+            version_info: &version_info,
+            version_jar: &version_jar,
+            java_agent: main_class_path,
+            classpath,
+            rpc_address: rpc_server.address(),
+            instance_path: instance_path.clone(),
+            jvm_args,
+            game_args,
+            granted_paths: if sandboxed {
+                sandbox::granted_paths(sandbox_settings)
+            } else {
+                sandbox::GrantedPaths::default()
+            },
+            allow_network: !sandboxed || sandbox_settings.allow_network,
+        },
+        &env_args,
+    )?;
 
     if let Err(error) =
         crate::api::instance::reconcile_synced_packs(&instance.id).await
@@ -1575,13 +1604,16 @@ pub async fn launch_minecraft(
             &instance.id,
             &instance.path,
             &instance.name,
+            &sandbox_env,
             command,
+            wrapper,
             post_exit_hook,
             env_args,
             state.directories.instance_logs_dir(&instance.path),
             version_info.logging.is_some(),
             main_class_keep_alive,
             rpc_server,
+            &state,
             async |process: &ProcessMetadata, rpc_server| {
                 let process_start_time = process.start_time.to_rfc3339();
                 let instance_created_time = instance.created.to_rfc3339();

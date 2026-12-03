@@ -18,6 +18,7 @@ enumset = { workspace = true, features = ["serde"] }
 zip = { workspace = true }
 hyper = { workspace = true, features = ["server"] }
 hyper-util = { workspace = true }
+modrinth-sandbox = { workspace = true }
 native-dialog = { workspace = true }
 paste = { workspace = true }
 path-util = { workspace = true }

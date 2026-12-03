@@ -6,7 +6,7 @@
 				? formatMessage(messages.reportSharedInstance)
 				: formatMessage(messages.installToPlay)
 		"
-		:closable="!submitLoading"
+		:closable="!submitLoading && !installing"
 		:on-hide="handleHide"
 		:max-width="reportMode ? '816px' : '544px'"
 		:width="reportMode ? '816px' : '544px'"
@@ -63,6 +63,9 @@
 					</ul>
 				</div>
 			</Admonition>
+			<p v-else-if="isOwner" class="m-0 text-primary">
+				{{ formatMessage(messages.ownerInstallNote) }}
+			</p>
 			<p v-else class="m-0 text-primary">
 				<IntlFormatted
 					v-if="creator"
@@ -73,6 +76,7 @@
 						<AutoLink :to="creatorProfileLink" class="font-medium text-contrast hover:underline">
 							<Avatar
 								:src="creator.avatarUrl"
+								cache-icon
 								:alt="creator.username"
 								:tint-by="creator.username"
 								size="24px"
@@ -135,14 +139,14 @@
 				</div>
 			</Transition>
 			<Admonition
-				v-if="!reportMode && hasExternalFiles"
+				v-if="!reportMode && showExternalFilesWarning"
 				type="warning"
 				:header="formatMessage(messages.unknownFilesWarning)"
 			>
 				{{ formatMessage(messages.unknownFilesDescription) }}
 			</Admonition>
 
-			<div v-if="!reportMode && hasExternalFiles" class="relative w-full">
+			<div v-if="!reportMode && showExternalFilesWarning" class="relative w-full">
 				<div
 					ref="externalFileTable"
 					class="max-h-[242px] overflow-y-auto rounded-2xl"
@@ -189,27 +193,56 @@
 				</Transition>
 			</div>
 
-			<p v-if="!reportMode && hasExternalFiles" class="m-0 text-primary">
-				{{ formatMessage(messages.reviewedFiles) }}
-			</p>
+			<template v-if="!reportMode && showExternalFilesWarning">
+				<UnknownFileSandboxNotice v-if="offerSandbox" />
+				<p v-else class="m-0 text-primary">
+					{{ formatMessage(messages.reviewedFiles) }}
+				</p>
+			</template>
 			<div v-if="!reportMode" class="flex w-full items-center justify-between gap-2">
-				<Button type="quiet" color="red" @click="reportMode = true">
+				<Button
+					v-if="!isOwner"
+					type="quiet"
+					color="red"
+					:disabled="installing"
+					@click="reportMode = true"
+				>
 					<ReportIcon />{{ formatMessage(commonMessages.reportButton) }}
 				</Button>
-				<div class="flex items-center gap-2">
-					<template v-if="hasExternalFiles">
-						<Button type="quiet" color="orange" @click="accept">
+				<div class="ml-auto flex items-center gap-2">
+					<template v-if="showExternalFilesWarning">
+						<Button
+							type="quiet"
+							:color="offerSandbox ? undefined : 'orange'"
+							:disabled="installing"
+							@click="accept(false)"
+						>
 							{{ formatMessage(messages.installAnyway) }}
 						</Button>
-						<Button type="colored" color="brand" @click="handleCancel">
+						<Button
+							v-if="offerSandbox"
+							type="colored"
+							color="brand"
+							:disabled="installing"
+							@click="accept(true)"
+						>
+							<ShieldCheckIcon />{{ formatMessage(messages.sandboxAndInstall) }}
+						</Button>
+						<Button
+							v-else
+							type="colored"
+							color="brand"
+							:disabled="installing"
+							@click="handleCancel"
+						>
 							<BanIcon />{{ formatMessage(messages.dontInstall) }}
 						</Button>
 					</template>
 					<template v-else>
-						<Button type="outlined" class="!border" @click="handleCancel">
+						<Button type="outlined" class="!border" :disabled="installing" @click="handleCancel">
 							<XIcon />{{ formatMessage(commonMessages.cancelButton) }}
 						</Button>
-						<Button type="colored" color="brand" @click="accept">
+						<Button type="colored" color="brand" :disabled="installing" @click="accept(false)">
 							<DownloadIcon />{{ formatMessage(messages.installButton) }}
 						</Button>
 					</template>
@@ -218,7 +251,12 @@
 		</div>
 		<template v-if="reportMode" #actions>
 			<div class="flex justify-end gap-2">
-				<Button type="outlined" class="!border" :disabled="submitLoading" @click="handleCancel">
+				<Button
+					type="outlined"
+					class="!border"
+					:disabled="submitLoading || installing"
+					@click="handleCancel"
+				>
 					<XIcon />{{ formatMessage(commonMessages.cancelButton) }}
 				</Button>
 				<Button type="colored" color="brand" :disabled="!canSubmitReport" @click="submitReport">
@@ -239,7 +277,15 @@
 
 <script setup lang="ts">
 import type { Labrinth } from '@modrinth/api-client'
-import { BanIcon, DownloadIcon, ReportIcon, SendIcon, SpinnerIcon, XIcon } from '@modrinth/assets'
+import {
+	BanIcon,
+	DownloadIcon,
+	ReportIcon,
+	SendIcon,
+	ShieldCheckIcon,
+	SpinnerIcon,
+	XIcon,
+} from '@modrinth/assets'
 import { Button } from '@modrinth/ui'
 import {
 	Admonition,
@@ -261,6 +307,7 @@ import {
 	NewModal,
 	Table,
 	type TableColumn,
+	UnknownFileSandboxNotice,
 	useScrollIndicator,
 	useVIntl,
 } from '@modrinth/ui'
@@ -269,6 +316,8 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { computed, nextTick, ref } from 'vue'
 
 import { config } from '@/config'
+import type { InstallSandboxChoice } from '@/features/sandbox/enable-instance-sandbox'
+import { useOfferSandbox } from '@/features/sandbox/use-offer-sandbox'
 import { toError } from '@/helpers/errors'
 import type { SharedInstanceInstallPreview } from '@/helpers/install'
 import { create_report } from '@/helpers/reports'
@@ -292,10 +341,12 @@ const modal = ref<InstanceType<typeof NewModal>>()
 const contentModal = ref<InstanceType<typeof ManagedContentModal>>()
 const externalFileTable = ref<HTMLElement | null>(null)
 const preview = ref<SharedInstanceInstallPreview | null>(null)
+const installing = ref(false)
 const creator = ref<SharedInstanceCreator | null>(null)
-const install = ref<() => void | Promise<void>>(() => {})
+const install = ref<(choice: InstallSandboxChoice) => void | Promise<void>>(() => {})
 const reportMode = ref(false)
 const reportOnly = ref(false)
+const isOwner = ref(false)
 type ReportReason = 'malicious' | 'inappropriate' | 'spam'
 const reportReason = ref<ReportReason>('malicious')
 const additionalContext = ref('')
@@ -308,6 +359,7 @@ const emit = defineEmits<{
 	reported: [deleteInstance: boolean]
 }>()
 const { formatMessage } = useVIntl()
+const offerSandbox = useOfferSandbox()
 const auth = injectAuth()
 const client = injectModrinthClient()
 const queryClient = useQueryClient()
@@ -319,7 +371,9 @@ const {
 	checkScrollState: checkTableScrollState,
 	forceCheck: forceCheckTableScroll,
 } = useScrollIndicator(externalFileTable)
-const hasExternalFiles = computed(() => Boolean(preview.value?.externalFiles.length))
+const showExternalFilesWarning = computed(
+	() => !isOwner.value && Boolean(preview.value?.externalFiles.length),
+)
 const externalFileRows = computed<ExternalFileRow[]>(() =>
 	(preview.value?.externalFiles ?? [])
 		.map((file, index) => ({
@@ -343,12 +397,17 @@ const creatorProfileLink = computed(() => {
 		: undefined
 })
 
-async function accept() {
-	hide()
+async function accept(sandbox: boolean) {
+	if (installing.value) return
+	const executeInstall = install.value
+	installing.value = true
 	try {
-		await install.value()
+		await executeInstall({ sandbox })
+		hide()
 	} catch (error) {
 		console.error('Failed to install shared instance:', error)
+	} finally {
+		installing.value = false
 	}
 }
 async function openViewContents() {
@@ -462,11 +521,14 @@ function resetReportState() {
 }
 function show(
 	previewValue: SharedInstanceInstallPreview,
-	installValue: () => void | Promise<void>,
+	installValue: (choice: InstallSandboxChoice) => void | Promise<void>,
 	creatorValue?: SharedInstanceCreator,
 	event?: MouseEvent,
+	options?: { isOwner?: boolean },
 ) {
+	if (installing.value) return
 	resetReportState()
+	isOwner.value = options?.isOwner ?? false
 	creator.value = creatorValue ?? null
 	blockTargetUserId.value = creatorValue?.id ?? null
 	install.value = installValue
@@ -478,6 +540,7 @@ function showReport(
 	event?: MouseEvent,
 ) {
 	resetReportState()
+	isOwner.value = false
 	creator.value = null
 	blockTargetUserId.value = blockTargetUserIdValue ?? null
 	reportMode.value = true
@@ -496,6 +559,11 @@ function hide() {
 
 const messages = defineMessages({
 	installToPlay: { id: 'app.modal.install-to-play.header', defaultMessage: 'Install to play' },
+	ownerInstallNote: {
+		id: 'app.modal.install-to-play.owner-install-note',
+		defaultMessage:
+			"This downloads the latest version you pushed. Changes on other installations that you haven't pushed won't be included.",
+	},
 	reportSharedInstance: {
 		id: 'app.modal.install-to-play.report-shared-instance-header',
 		defaultMessage: 'Report shared instance',
@@ -593,6 +661,10 @@ const messages = defineMessages({
 	dontInstall: {
 		id: 'app.modal.install-to-play.external-files-dont-install',
 		defaultMessage: "Don't install",
+	},
+	sandboxAndInstall: {
+		id: 'app.modal.install-to-play.sandbox-and-install',
+		defaultMessage: 'Sandbox and install',
 	},
 	installButton: { id: 'app.modal.install-to-play.install-button', defaultMessage: 'Install' },
 })

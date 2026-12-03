@@ -6,6 +6,9 @@ use crate::util::io::IOError;
 use crate::util::rpc::RpcServer;
 use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
 use dashmap::DashMap;
+use modrinth_sandbox::{
+    SandboxChild, SandboxEnv, SandboxExitStatus, minecraft::MinecraftCommand,
+};
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use serde::Deserialize;
@@ -19,7 +22,7 @@ use std::process::ExitStatus;
 use std::sync::LazyLock;
 use std::time::Instant;
 use tempfile::TempDir;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
 use uuid::Uuid;
 
@@ -278,7 +281,7 @@ impl ProcessManager {
             instance_id,
             instance_path,
             instance_name,
-            command,
+            SpawnInput::Command(command),
             post_exit_command,
             Vec::new(),
             logs_folder,
@@ -296,13 +299,16 @@ impl ProcessManager {
         instance_id: &str,
         instance_path: &str,
         instance_name: &str,
-        mc_command: Command,
+        sandbox_env: &SandboxEnv,
+        mc_command: MinecraftCommand,
+        wrapper: Option<Vec<String>>,
         post_exit_command: Option<String>,
         post_exit_env_vars: Vec<(String, String)>,
         logs_folder: PathBuf,
         xml_logging: bool,
         main_class_keep_alive: TempDir,
         rpc_server: RpcServer,
+        state: &crate::State,
         post_process_init: impl AsyncFnOnce(
             &ProcessMetadata,
             &RpcServer,
@@ -312,7 +318,12 @@ impl ProcessManager {
             instance_id,
             instance_path,
             instance_name,
-            mc_command,
+            SpawnInput::Sandbox {
+                env: sandbox_env.clone(),
+                mc_command,
+                wrapper,
+                synced_options_dir: state.directories.synced_options_dir(),
+            },
             post_exit_command,
             post_exit_env_vars,
             logs_folder,
@@ -330,7 +341,7 @@ impl ProcessManager {
         instance_id: &str,
         instance_path: &str,
         instance_name: &str,
-        mut mc_command: Command,
+        spawn_input: SpawnInput,
         post_exit_command: Option<String>,
         post_exit_env_vars: Vec<(String, String)>,
         logs_folder: PathBuf,
@@ -343,14 +354,22 @@ impl ProcessManager {
             Option<u32>,
         ) -> crate::Result<()>,
     ) -> crate::Result<ProcessMetadata> {
-        mc_command.stdout(std::process::Stdio::piped());
-        mc_command.stderr(std::process::Stdio::piped());
-        mc_command.stdin(std::process::Stdio::piped());
-        let executable = mc_command
-            .as_std()
-            .get_program()
-            .to_string_lossy()
-            .into_owned();
+        let executable = match &spawn_input {
+            SpawnInput::Command(cmd) => {
+                cmd.as_std().get_program().to_string_lossy().into_owned()
+            }
+            SpawnInput::Sandbox {
+                mc_command,
+                wrapper,
+                ..
+            } => wrapper
+                .as_ref()
+                .and_then(|w| w.first())
+                .cloned()
+                .unwrap_or_else(|| {
+                    mc_command.jre_path.to_string_lossy().into_owned()
+                }),
+        };
 
         if !logs_folder.exists() {
             tokio::fs::create_dir_all(&logs_folder)
@@ -383,11 +402,95 @@ impl ProcessManager {
             }
         }
 
-        let mut mc_proc = mc_command.spawn().map_err(IOError::from)?;
-        let child_pid = mc_proc.id();
-
-        let stdout = mc_proc.stdout.take();
-        let stderr = mc_proc.stderr.take();
+        type BoxedReader = Box<dyn AsyncRead + Unpin + Send>;
+        let (mc_proc, child_pid, stdout, stderr): (
+            SpawnedChild,
+            Option<u32>,
+            Option<BoxedReader>,
+            Option<BoxedReader>,
+        ) = match spawn_input {
+            SpawnInput::Command(mut cmd) => {
+                cmd.stdout(std::process::Stdio::piped());
+                cmd.stderr(std::process::Stdio::piped());
+                cmd.stdin(std::process::Stdio::piped());
+                let mut child = cmd.spawn().map_err(IOError::from)?;
+                let pid = child.id();
+                let out = child.stdout.take().map(|r| Box::new(r) as BoxedReader);
+                let err = child.stderr.take().map(|r| Box::new(r) as BoxedReader);
+                (SpawnedChild::Tokio(child), pid, out, err)
+            }
+            SpawnInput::Sandbox {
+                env,
+                mc_command,
+                wrapper,
+                synced_options_dir,
+            } => {
+                let mut command =
+                    modrinth_sandbox::minecraft::setup_minecraft_command(
+                        mc_command,
+                    )
+                    .await
+                    .map_err(|error| {
+                        crate::ErrorKind::LauncherError(error.to_string())
+                    })?;
+                command.ensure_dirs_exist.push(synced_options_dir.clone());
+                command.read_write_paths.push(synced_options_dir);
+                if let Some(mut wrapper) = wrapper {
+                    let wrapper_executable = wrapper.remove(0);
+                    let java = std::mem::replace(
+                        &mut command.executable,
+                        PathBuf::from(wrapper_executable),
+                    );
+                    let mut args = Vec::with_capacity(
+                        wrapper.len() + 1 + command.args.len(),
+                    );
+                    args.extend(wrapper.into_iter().map(Into::into));
+                    args.push(java.into_os_string().into());
+                    args.append(&mut command.args);
+                    command.args = args;
+                }
+                tracing::info!("spawning Minecraft process using sandbox {env:?}");
+                let mut child = env.spawn(command).await.map_err(|error| {
+                    crate::ErrorKind::LauncherError(error.to_string())
+                })?;
+                let pid = child.id();
+                let out: Option<BoxedReader> = child.stdout.take().map(|reader| {
+                    #[cfg(unix)]
+                    {
+                        Box::new(
+                            tokio::net::unix::pipe::Receiver::from_owned_fd(
+                                reader.into(),
+                            )
+                            .expect("failed to wrap unix pipe"),
+                        ) as BoxedReader
+                    }
+                    #[cfg(windows)]
+                    {
+                        Box::new(crate::util::blocking_reader::Blocking::new(
+                            reader,
+                        )) as BoxedReader
+                    }
+                });
+                let err: Option<BoxedReader> = child.stderr.take().map(|reader| {
+                    #[cfg(unix)]
+                    {
+                        Box::new(
+                            tokio::net::unix::pipe::Receiver::from_owned_fd(
+                                reader.into(),
+                            )
+                            .expect("failed to wrap unix pipe"),
+                        ) as BoxedReader
+                    }
+                    #[cfg(windows)]
+                    {
+                        Box::new(crate::util::blocking_reader::Blocking::new(
+                            reader,
+                        )) as BoxedReader
+                    }
+                });
+                (SpawnedChild::Sandbox(child), pid, out, err)
+            }
+        };
 
         let mut process = Process {
             metadata: ProcessMetadata {
@@ -528,7 +631,7 @@ impl ProcessManager {
     pub fn try_wait(
         &self,
         id: Uuid,
-    ) -> crate::Result<Option<Option<ExitStatus>>> {
+    ) -> crate::Result<Option<Option<ProcessExitStatus>>> {
         if let Some(mut process) = self.processes.get_mut(&id) {
             Ok(Some(process.child.try_wait()?))
         } else {
@@ -574,9 +677,94 @@ pub struct ProcessMetadata {
     pub start_time: DateTime<Utc>,
 }
 
+enum SpawnInput {
+    Command(Command),
+    Sandbox {
+        env: SandboxEnv,
+        mc_command: MinecraftCommand,
+        wrapper: Option<Vec<String>>,
+        synced_options_dir: PathBuf,
+    },
+}
+
+enum SpawnedChild {
+    Tokio(Child),
+    Sandbox(SandboxChild),
+}
+
+impl SpawnedChild {
+    fn try_wait(&mut self) -> crate::Result<Option<ProcessExitStatus>> {
+        match self {
+            Self::Tokio(child) => {
+                Ok(child.try_wait()?.map(ProcessExitStatus::Std))
+            }
+            Self::Sandbox(child) => Ok(child
+                .try_wait()
+                .map_err(|e| crate::ErrorKind::LauncherError(e.to_string()))?
+                .map(ProcessExitStatus::Sandbox)),
+        }
+    }
+
+    async fn wait(&mut self) -> crate::Result<()> {
+        match self {
+            Self::Tokio(child) => {
+                child.wait().await?;
+            }
+            Self::Sandbox(child) => {
+                child.wait().await.map_err(|e| {
+                    crate::ErrorKind::LauncherError(e.to_string())
+                })?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn kill(&mut self) -> crate::Result<()> {
+        match self {
+            Self::Tokio(child) => {
+                child.kill().await?;
+            }
+            Self::Sandbox(child) => {
+                child.kill().await.map_err(|e| {
+                    crate::ErrorKind::LauncherError(e.to_string())
+                })?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub enum ProcessExitStatus {
+    #[default]
+    Default,
+    Std(ExitStatus),
+    Sandbox(SandboxExitStatus),
+}
+
+impl ProcessExitStatus {
+    pub fn success(&self) -> bool {
+        match self {
+            Self::Default => true,
+            Self::Std(s) => s.success(),
+            Self::Sandbox(s) => s.success(),
+        }
+    }
+}
+
+impl std::fmt::Display for ProcessExitStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Default => write!(f, "exit code: 0"),
+            Self::Std(s) => std::fmt::Display::fmt(s, f),
+            Self::Sandbox(s) => std::fmt::Display::fmt(s, f),
+        }
+    }
+}
+
 struct Process {
     metadata: ProcessMetadata,
-    child: Child,
+    child: SpawnedChild,
     extra_pids: std::sync::Arc<std::sync::Mutex<Vec<u32>>>,
     _keep_alive: Vec<Box<dyn std::any::Any + Send + Sync>>,
     rpc_server: RpcServer,
@@ -1114,7 +1302,7 @@ impl Process {
                     break;
                 }
             } else {
-                mc_exit_status = ExitStatus::default();
+                mc_exit_status = ProcessExitStatus::default();
                 break;
             }
 

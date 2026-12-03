@@ -320,6 +320,7 @@ fn main() {
                         "store_usage",
                         "store_cleanup",
                         "store_set_cache_limit",
+                        "settings_sandbox_unavailable_reason",
                         "cancel_directory_change",
                     ])
                     .default_permission(

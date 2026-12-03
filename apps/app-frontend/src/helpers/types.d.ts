@@ -46,6 +46,7 @@ export type GameInstance = {
 	force_fullscreen?: boolean
 	game_resolution?: [number, number]
 	hooks: Hooks
+	sandbox: SandboxOverrides
 }
 
 type InstallStage =
@@ -169,6 +170,20 @@ type Hooks = {
 	post_exit?: string
 }
 
+export type SandboxMode = 'never' | 'unrecognized' | 'always'
+
+export type SandboxSettings = {
+	mode: SandboxMode
+	allow_network: boolean
+	allow_downloads: boolean
+	allow_documents: boolean
+	extra_paths: string[]
+}
+
+export type SandboxOverrides = {
+	[K in keyof SandboxSettings]: SandboxSettings[K] | null
+}
+
 type Manifest = {
 	gameVersions: ManifestGameVersion[]
 	versionGroups?: ManifestVersionGroup[]
@@ -217,6 +232,7 @@ type AppSettings = {
 	game_resolution: [number, number]
 	hide_on_process_start: boolean
 	hooks: Hooks
+	sandbox: SandboxSettings
 
 	custom_dir?: string
 	prev_custom_dir?: string
