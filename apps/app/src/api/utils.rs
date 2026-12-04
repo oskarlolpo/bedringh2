@@ -43,6 +43,7 @@ pub fn init<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
             get_opening_command,
             export_debug_info,
             cancel_debug_info_export,
+            super::thumbnails::get_image_thumbnail,
         ])
         .build()
 }

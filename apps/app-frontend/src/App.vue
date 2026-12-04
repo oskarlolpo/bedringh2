@@ -98,7 +98,6 @@ import UpdateToPlayModal from '@/components/ui/modal/UpdateToPlayModal.vue'
 import NavButton from '@/components/ui/NavButton.vue'
 import NewIconEditorNotification from '@/components/ui/new-icon-editor-notification/index.vue'
 import { shouldShowNewIconEditorNotification } from '@/components/ui/new-icon-editor-notification/show-notification'
-import OnboardingChecklist from '@/components/ui/onboarding-checklist/index.vue'
 import PrideFundraiserBanner from '@/components/ui/PrideFundraiserBanner.vue'
 import QuickInstanceSwitcher from '@/components/ui/QuickInstanceSwitcher.vue'
 import SharedInstanceInviteHandler from '@/components/ui/shared-instances/shared-instance-invite-handler/index.vue'
@@ -107,6 +106,7 @@ import SurveyPopup from '@/components/ui/SurveyPopup.vue'
 import WindowControls from '@/components/ui/WindowControls.vue'
 import { useCheckDisableMouseover } from '@/composables/macCssFix.js'
 import { useAppEvent } from '@/composables/use-app-event'
+import { useViewportScrollRestore } from '@/app/runtime/use-viewport-scroll-restore'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import { useTheming } from '@/store/theme'
 import { useError } from '@/composables/use-error.js'
@@ -197,9 +197,18 @@ import {
 
 const appSettings = useAppSettings()
 const appTheme = useTheme()
+watch(
+	[() => appTheme.advancedRendering, () => appTheme.glassLevel],
+	([enabled, level]) => {
+		document.documentElement.classList.toggle('liquid-glass', enabled)
+		document.documentElement.dataset.glassLevel = level
+	},
+	{ immediate: true },
+)
 const themeStore = useTheming()
 const router = useRouter()
 const route = useRoute()
+const { onRoutePending, onRouteResolved } = useViewportScrollRestore()
 const error = useError()
 const { channel: appEventChannel, events: appEvents } = setupAppEventsProvider()
 useInstanceMetadataRefresh(appEvents)
@@ -923,12 +932,14 @@ router.afterEach((to, from, failure) => {
 })
 
 function onSuspensePending() {
+	onRoutePending()
 	suspensePending = true
 	if (suspenseToken) loading.end(suspenseToken)
 	suspenseToken = loading.begin()
 }
 
 function onSuspenseResolve() {
+	onRouteResolved()
 	if (suspenseToken) {
 		loading.end(suspenseToken)
 		suspenseToken = null
@@ -2332,11 +2343,6 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 				:class="{ 'pb-12': !hasPlus }"
 				data-overlayscrollbars-initialize
 			>
-				<OnboardingChecklist
-					@create-instance="installationModal?.show()"
-					@login-minecraft="accounts?.login()"
-					@login-modrinth="signIn"
-				/>
 				<div id="sidebar-teleport-target" class="sidebar-teleport-content"></div>
 				<div class="sidebar-default-content" :class="{ 'sidebar-enabled': sidebarVisible }">
 					<div

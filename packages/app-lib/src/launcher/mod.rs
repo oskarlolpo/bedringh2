@@ -43,6 +43,7 @@ pub mod klauncher;
 pub mod tlauncher;
 pub mod bedringh;
 pub mod elyby;
+pub mod external_auth_libraries;
 pub mod pe;
 pub mod quick_play_version;
 
@@ -1402,7 +1403,12 @@ pub async fn launch_minecraft(
     let mut extra_jvm_args = Vec::from(java_args);
     if bedringh::is_bedringh_user(&credentials.access_token, &credentials.refresh_token) {
         if let (Some(injector_path), Some(local_port)) = (
-            bedringh::prepare_bedringh_authlib(&state.directories.libraries_dir()),
+            external_auth_libraries::resolve_authlib_for_provider(
+                &state.directories.libraries_dir(),
+                "offline",
+                &state.pool,
+            )
+            .await,
             bedringh::ensure_local_yggdrasil_server().await,
         ) {
             tracing::info!(
@@ -1417,8 +1423,22 @@ pub async fn launch_minecraft(
         } else {
             tracing::info!("Launching offline/Bedringh account with local CustomSkinLoader skin support");
         }
+        if version_jar == "1.16.4" || version_jar == "1.16.5" {
+            let invalid_url = "https://invalid.invalid";
+            extra_jvm_args.push("-Dminecraft.api.env=custom".to_string());
+            extra_jvm_args.push(format!("-Dminecraft.api.auth.host={invalid_url}"));
+            extra_jvm_args.push(format!("-Dminecraft.api.account.host={invalid_url}"));
+            extra_jvm_args.push(format!("-Dminecraft.api.session.host={invalid_url}"));
+            extra_jvm_args.push(format!("-Dminecraft.api.services.host={invalid_url}"));
+        }
     } else if elyby::is_elyby_user(&credentials.access_token, &credentials.refresh_token) {
-        if let Some(injector_path) = bedringh::prepare_bedringh_authlib(&state.directories.libraries_dir()) {
+        if let Some(injector_path) = external_auth_libraries::resolve_authlib_for_provider(
+            &state.directories.libraries_dir(),
+            "elyby",
+            &state.pool,
+        )
+        .await
+        {
             tracing::info!("Injecting Ely.by authlib-injector Java agent: {:?}", injector_path);
             extra_jvm_args.push(format!("-javaagent:{}={}", injector_path.to_string_lossy(), elyby::ELYBY_AUTHLIB_API));
         } else {

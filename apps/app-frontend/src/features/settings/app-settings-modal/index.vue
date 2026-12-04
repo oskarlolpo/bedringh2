@@ -37,6 +37,8 @@ import { computed, ref } from 'vue'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import BedrockSettings from '@/components/ui/settings/BedrockSettings.vue'
 import KLauncherSettings from '@/components/ui/settings/KLauncherSettings.vue'
+import ExternalAuthLibrarySettings from '@/components/ui/settings/astralrinth/ExternalAuthLibrarySettings.vue'
+import VisualSettings from '@/components/ui/settings/astralrinth/VisualSettings.vue'
 import PrivacySettings from '@/features/settings/account/privacy-settings.vue'
 import ProfileSettings from '@/features/settings/account/profile-settings.vue'
 import SocialSettings from '@/features/settings/account/social-settings.vue'
@@ -85,9 +87,9 @@ const tabCategories = defineMessages({
 		id: 'app.settings.sidebar.label.instance-defaults',
 		defaultMessage: 'Instance defaults',
 	},
-	klauncher: {
-		id: 'settings.sidebar.label.klauncher',
-		defaultMessage: 'KLauncher',
+	bedringh: {
+		id: 'settings.sidebar.label.bedringh',
+		defaultMessage: 'Bedringh',
 	},
 	system: {
 		id: 'app.settings.sidebar.label.system',
@@ -209,21 +211,40 @@ const tabs = [
 	},
 	{
 		name: defineMessage({
+			id: 'klauncher.settings.title',
+			defaultMessage: 'KLauncher',
+		}),
+		category: tabCategories.bedringh,
+		icon: PlugIcon,
+		content: KLauncherSettings,
+	},
+	{
+		name: defineMessage({
 			id: 'app.settings.tabs.bedrock',
 			defaultMessage: 'Bedrock',
 		}),
-		category: tabCategories.instanceDefaults,
+		category: tabCategories.bedringh,
 		icon: BoxIcon,
 		content: BedrockSettings,
 	},
 	{
 		name: defineMessage({
-			id: 'klauncher.settings.title',
-			defaultMessage: 'KLauncher',
+			id: 'astralrinth.app.settings.visual.title',
+			defaultMessage: 'Liquid Glass',
 		}),
-		category: tabCategories.klauncher,
-		icon: PlugIcon,
-		content: KLauncherSettings,
+		category: tabCategories.bedringh,
+		icon: PaintbrushIcon,
+		content: VisualSettings,
+		badge: commonMessages.beta,
+	},
+	{
+		name: defineMessage({
+			id: 'astralrinth.app.settings.external-auth-libraries.title',
+			defaultMessage: 'Authlib Injector',
+		}),
+		category: tabCategories.bedringh,
+		icon: ShieldIcon,
+		content: ExternalAuthLibrarySettings,
 	},
 	{
 		name: defineMessage({

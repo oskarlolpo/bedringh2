@@ -21,6 +21,7 @@ pub mod reports;
 pub mod settings;
 pub mod shortcuts;
 pub mod tags;
+pub mod thumbnails;
 pub mod users;
 pub mod utils;
 pub mod local_server;
@@ -97,6 +98,9 @@ macro_rules! impl_serialize {
                             }
                             theseus::ErrorKind::SharedInstancesApiError(_) => {
                                 Some("shared_instances_api_error")
+                            }
+                            theseus::ErrorKind::MinecraftAuthenticationError(err) => {
+                                Some(err.code())
                             }
                             _ => None,
                         };

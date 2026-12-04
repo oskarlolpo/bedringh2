@@ -23,6 +23,11 @@ fn main() {
                         "get_default_user",
                         "set_default_user",
                         "get_users",
+                        "get_external_auth_providers",
+                        "get_external_auth_library_states",
+                        "select_external_auth_library",
+                        "list_authlib_injector_releases",
+                        "install_external_auth_library",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,
@@ -95,6 +100,7 @@ fn main() {
                         "logs_get_latest_log_cursor",
                         "logs_get_live_log_buffer",
                         "logs_clear_live_log_buffer",
+                        "logs_log_webview",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,
@@ -386,6 +392,7 @@ fn main() {
                         "get_opening_command",
                         "export_debug_info",
                         "cancel_debug_info_export",
+                        "get_image_thumbnail",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,

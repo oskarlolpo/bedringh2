@@ -18,6 +18,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             get_default_user,
             set_default_user,
             get_users,
+            get_external_auth_providers,
+            get_external_auth_library_states,
+            select_external_auth_library,
+            list_authlib_injector_releases,
+            install_external_auth_library,
         ])
         .build()
 }
@@ -149,4 +154,37 @@ pub async fn set_default_user(user: uuid::Uuid) -> Result<()> {
 #[tauri::command]
 pub async fn get_users() -> Result<Vec<Credentials>> {
     Ok(minecraft_auth::users().await?)
+}
+
+#[tauri::command]
+pub fn get_external_auth_providers() -> Vec<theseus::launcher::external_auth_libraries::ExternalAuthProviderMetadata> {
+    theseus::launcher::external_auth_libraries::get_providers()
+}
+
+#[tauri::command]
+pub async fn get_external_auth_library_states() -> Result<Vec<theseus::launcher::external_auth_libraries::ExternalAuthLibraryState>> {
+    Ok(theseus::launcher::external_auth_libraries::get_library_states().await?)
+}
+
+#[tauri::command]
+pub async fn select_external_auth_library(
+    provider_id: &str,
+    asset_name: Option<&str>,
+) -> Result<()> {
+    Ok(theseus::launcher::external_auth_libraries::select_library(provider_id, asset_name).await?)
+}
+
+#[tauri::command]
+pub async fn list_authlib_injector_releases() -> Result<Vec<theseus::launcher::external_auth_libraries::AuthlibInjectorReleaseAsset>> {
+    Ok(theseus::launcher::external_auth_libraries::list_remote_releases().await?)
+}
+
+#[tauri::command]
+pub async fn install_external_auth_library(
+    provider_id: &str,
+    asset_name: &str,
+    download_url: &str,
+) -> Result<()> {
+    theseus::launcher::external_auth_libraries::install_library(provider_id, asset_name, download_url).await?;
+    Ok(())
 }
