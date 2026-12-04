@@ -164,6 +164,7 @@ defineExpose({ element })
 }
 
 .button-frame--outlined {
+	border: 1px solid var(--button-color, var(--surface-5));
 	box-shadow: inset 0 0 0 1px var(--button-color, var(--surface-5));
 }
 

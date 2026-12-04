@@ -184,9 +184,9 @@ function cardActionClass(action: CardAction) {
 	if (action.type !== 'outlined' || !action.color || action.color === 'standard') return undefined
 
 	return {
-		brand: '!text-brand [&>svg]:!text-brand !shadow-[inset_0_0_0_1px_var(--color-brand)]',
-		red: '!text-red [&>svg]:!text-red !shadow-[inset_0_0_0_1px_var(--color-red)]',
-		green: '!text-green [&>svg]:!text-green !shadow-[inset_0_0_0_1px_var(--color-green)]',
+		brand: '!text-brand [&>svg]:!text-brand !border !border-solid !border-[var(--color-brand)] !shadow-[inset_0_0_0_1px_var(--color-brand)]',
+		red: '!text-red [&>svg]:!text-red !border !border-solid !border-[var(--color-red)] !shadow-[inset_0_0_0_1px_var(--color-red)]',
+		green: '!text-green [&>svg]:!text-green !border !border-solid !border-[var(--color-green)] !shadow-[inset_0_0_0_1px_var(--color-green)]',
 	}[action.color]
 }
 
