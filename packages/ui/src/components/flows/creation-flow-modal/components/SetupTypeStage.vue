@@ -75,13 +75,6 @@
 					@click="ctx.setImportMode()"
 				/>
 				<BigOptionButton
-					:icon="CloudIcon"
-					title="Сборка по коду Bedringh"
-					description="Установить живую сборку друга по короткому коду (BP-XXXXXX)."
-					badge="NEW"
-					@click="ctx.installCloudPack()"
-				/>
-				<BigOptionButton
 					:icon="ServerStackIcon"
 					title="Создать сервер"
 					description="Собственный сервер Minecraft: Paper, Purpur, Fabric, Spigot и др."

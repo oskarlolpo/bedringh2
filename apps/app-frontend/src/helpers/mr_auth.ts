@@ -18,7 +18,8 @@ export async function login(
 	flow: ModrinthAuthFlow = 'sign-in',
 	addAccount = false,
 ): Promise<ModrinthCredentials> {
-	return await invoke('plugin:mr-auth|modrinth_login', { flow, addAccount })
+	const safeFlow: ModrinthAuthFlow = flow === 'sign-up' ? 'sign-up' : 'sign-in'
+	return await invoke('plugin:mr-auth|modrinth_login', { flow: safeFlow, addAccount })
 }
 
 export async function logout(): Promise<void> {

@@ -399,9 +399,9 @@ onMounted(() => {
 			selectedLoader.value = 'fabric'
 		}
 	}
-	if (ctx.initialGameVersion && !selectedGameVersion.value && ctx.initialGameVersion !== '26.3') {
+	if (ctx.initialGameVersion && !selectedGameVersion.value) {
 		selectedGameVersion.value = ctx.initialGameVersion
-	} else if (!selectedGameVersion.value || selectedGameVersion.value === '26.3') {
+	} else if (!selectedGameVersion.value) {
 		selectedGameVersion.value = '1.21.4'
 	}
 	debug('after init:', { loader: selectedLoader.value, gameVersion: selectedGameVersion.value })
@@ -494,7 +494,7 @@ const gameVersionOptions = computed<ComboboxOption<string>[]>(() => {
 
 	const versions =
 		ctx.setupType.value === 'server' && !ctx.showSnapshots.value
-			? rawVersions.filter((v) => /^1\.\d+(\.\d+)?$/.test(v.version))
+			? rawVersions.filter((v) => /^\d+\.\d+(\.\d+)?$/.test(v.version))
 			: rawVersions
 
 	// For loaders with per-version data, only show game versions that have builds

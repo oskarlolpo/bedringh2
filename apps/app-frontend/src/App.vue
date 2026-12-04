@@ -1251,8 +1251,9 @@ async function fetchCredentials() {
 }
 
 async function signIn(flow = 'sign-in', addAccount = false) {
+	const safeFlow = flow === 'sign-up' ? 'sign-up' : 'sign-in'
 	try {
-		await login(flow, addAccount)
+		await login(safeFlow, addAccount)
 		await fetchCredentials()
 	} catch (error) {
 		if (

@@ -11,7 +11,13 @@ import { platform } from '@tauri-apps/plugin-os'
 import { computed } from 'vue'
 
 import { useAppSettings } from '@/composables/use-app-settings.ts'
-import { type ColorTheme, type DarkTheme, isDarkTheme, useTheme } from '@/composables/use-theme.ts'
+import {
+	ACCENT_COLOR_PRESETS,
+	type ColorTheme,
+	type DarkTheme,
+	isDarkTheme,
+	useTheme,
+} from '@/composables/use-theme.ts'
 import { type AppSettings, appSettingsKeys, get, set } from '@/helpers/settings.ts'
 
 const theme = useTheme()
@@ -140,5 +146,45 @@ provideAppearanceSettings({
 </script>
 
 <template>
-	<AppearanceSettingsLayout />
+	<div class="flex flex-col gap-6">
+		<AppearanceSettingsLayout />
+
+		<section class="border-0 border-t border-solid border-divider pt-6">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div>
+					<h2 class="m-0 text-lg font-semibold text-contrast">Акцентный цвет</h2>
+					<p class="m-0 mt-1 text-sm text-secondary">
+						Выберите основной акцентный цвет интерфейса лаунчера.
+					</p>
+				</div>
+				<div class="flex flex-wrap items-center gap-2">
+					<button
+						v-for="preset in ACCENT_COLOR_PRESETS"
+						:key="preset.id"
+						type="button"
+						:title="preset.label"
+						class="size-7 rounded-full border-2 border-solid cursor-pointer transition-transform hover:scale-110"
+						:class="
+							theme.accentColor.toLowerCase() === preset.hex.toLowerCase()
+								? 'border-contrast scale-110'
+								: 'border-transparent'
+						"
+						:style="{ backgroundColor: preset.hex }"
+						@click="theme.accentColor = preset.hex"
+					/>
+					<label
+						class="flex items-center gap-1.5 rounded-xl border border-solid border-surface-5 bg-surface-3 px-2.5 py-1 text-xs font-medium text-contrast cursor-pointer"
+					>
+						<input
+							type="color"
+							:value="theme.accentColor"
+							class="size-4 border-0 bg-transparent p-0 cursor-pointer"
+							@input="theme.accentColor = ($event.target as HTMLInputElement).value"
+						/>
+						<span>Свой</span>
+					</label>
+				</div>
+			</div>
+		</section>
+	</div>
 </template>

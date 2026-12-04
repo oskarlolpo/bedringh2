@@ -15,6 +15,41 @@ type NativeTheme = 'light' | 'dark'
 const PREFERRED_THEME_KEY = 'modrinth-theme'
 const PREFERRED_DARK_THEME_KEY = 'modrinth-preferred-dark-theme'
 const GLASS_LEVEL_KEY = 'astralrinth-glass-level'
+const ACCENT_COLOR_KEY = 'bedringh-accent-color'
+
+export const ACCENT_COLOR_PRESETS = [
+	{ id: 'green', label: 'Modrinth', hex: '#1bd96a' },
+	{ id: 'blue', label: 'Blue', hex: '#3b82f6' },
+	{ id: 'purple', label: 'Purple', hex: '#8b5cf6' },
+	{ id: 'red', label: 'Red', hex: '#ef4444' },
+	{ id: 'orange', label: 'Orange', hex: '#f97316' },
+	{ id: 'pink', label: 'Pink', hex: '#ec4899' },
+] as const
+
+function loadAccentColor(): string {
+	try {
+		const stored = window.localStorage.getItem(ACCENT_COLOR_KEY)
+		if (stored && /^#[0-9a-fA-F]{6}$/.test(stored)) {
+			return stored
+		}
+	} catch {
+		// ignore
+	}
+	return '#1bd96a'
+}
+
+function applyAccentColorToDom(hex: string): void {
+	const root = document.documentElement
+	if (hex.toLowerCase() === '#1bd96a') {
+		root.style.removeProperty('--color-brand')
+		root.style.removeProperty('--color-brand-highlight')
+		root.style.removeProperty('--color-brand-shadow')
+		return
+	}
+	root.style.setProperty('--color-brand', hex)
+	root.style.setProperty('--color-brand-highlight', `${hex}40`)
+	root.style.setProperty('--color-brand-shadow', `${hex}b3`)
+}
 
 export function isDarkTheme(theme: string): theme is DarkTheme {
 	return (DARK_THEMES as readonly string[]).includes(theme)
@@ -70,6 +105,7 @@ const preview = ref<ColorTheme | null>(null)
 const preferredDark = ref<DarkTheme>(loadPreferredDarkTheme())
 const advancedRendering = ref(true)
 const glassLevel = ref<GlassLevel>(loadGlassLevel())
+const accentColor = ref<string>(loadAccentColor())
 const syncAcrossDevices = ref(false)
 const nativeThemeQuery = window.matchMedia('(prefers-color-scheme: dark)')
 const native = ref<NativeTheme>(nativeThemeQuery.matches ? 'dark' : 'light')
@@ -152,6 +188,19 @@ function applyAccountAppearance(appearance: { auto: boolean; theme: string }): v
 	}
 }
 
+watch(
+	accentColor,
+	(hex) => {
+		applyAccentColorToDom(hex)
+		try {
+			window.localStorage.setItem(ACCENT_COLOR_KEY, hex)
+		} catch {
+			// storage blocked or full
+		}
+	},
+	{ immediate: true },
+)
+
 const theme = reactive({
 	preferred,
 	preview,
@@ -161,6 +210,7 @@ const theme = reactive({
 	syncAcrossDevices,
 	advancedRendering,
 	glassLevel,
+	accentColor,
 	options: THEME_OPTIONS,
 	applyAccountAppearance,
 })
