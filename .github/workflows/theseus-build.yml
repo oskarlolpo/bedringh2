@@ -24,6 +24,14 @@ on:
         description: Temporary app version override for updater testing
         type: string
         required: false
+      create-draft-prerelease:
+        description: Automatically upload Windows installer to a hidden Draft Pre-release
+        type: boolean
+        default: true
+        required: false
+
+permissions:
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -155,3 +163,13 @@ jobs:
             target/release/bundle/nsis/*-setup.exe*
             target/release/bundle/nsis/*-setup.nsis.zip*
           if-no-files-found: error
+
+      - name: Create Draft Pre-release on GitHub
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.create-draft-prerelease && inputs.app-version-override != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v${{ inputs.app-version-override }}"
+          $files = Get-ChildItem "target/release/bundle/nsis/*-setup.exe" -File | ForEach-Object { $_.FullName }
+          gh release create $tag $files --draft --prerelease --target "${{ github.ref_name }}" --title "Bedringh ${{ inputs.app-version-override }}" --notes "Automated Draft Pre-release built from commit ${{ github.sha }}."
