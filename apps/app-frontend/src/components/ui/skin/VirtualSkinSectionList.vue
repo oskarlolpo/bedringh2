@@ -10,7 +10,7 @@ import {
 	useScrollViewport,
 	useVIntl,
 } from '@modrinth/ui'
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useWindowSize } from '@vueuse/core'
 import { Tooltip } from 'floating-vue'
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import Draggable from 'vuedraggable'
@@ -109,17 +109,18 @@ let isEnableLayoutTransitionsScheduled = false
 let isUnmounted = false
 
 const { width: listWidth } = useElementSize(listContainer)
+const { width: windowWidth } = useWindowSize()
 
 const columnCount = computed(() => {
-	if (listWidth.value >= 2050) {
+	if (windowWidth.value >= 2050) {
 		return 6
 	}
 
-	if (listWidth.value >= 1750) {
+	if (windowWidth.value >= 1750) {
 		return 5
 	}
 
-	if (listWidth.value >= 1300) {
+	if (windowWidth.value >= 1300) {
 		return 4
 	}
 

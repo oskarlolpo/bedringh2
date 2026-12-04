@@ -46,7 +46,7 @@ const RAIL_MAX_WIDTH = 900
 const HISTORY_STATE_KEY = 'tabbedModalSheet'
 
 const BADGE_CLASS =
-	'shrink-0 rounded-full bg-brand-highlight px-1.5 py-0.5 text-xs font-bold text-brand-green'
+	'shrink-0 rounded-full bg-brand-highlight px-1.5 py-0.5 text-xs font-bold text-brand'
 const RAIL_ITEM_CLASS =
 	'relative flex h-11 w-full shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-[14px] border-none px-4 text-left text-base font-semibold leading-5 no-underline transition-all active:scale-[0.97]'
 const RAIL_TRANSITION_CLASS = 'duration-200 ease-out motion-reduce:transition-none'

@@ -131,7 +131,7 @@ const glassLevelLabel = computed(
 							{{ formatMessage(messages.liquidGlassTitle) }}
 						</h2>
 						<span
-							class="shrink-0 rounded-full bg-brand-highlight px-1.5 py-0.5 text-xs font-bold text-brand-green"
+							class="shrink-0 rounded-full bg-brand-highlight px-1.5 py-0.5 text-xs font-bold text-brand"
 						>
 							{{ formatMessage(commonMessages.beta) }}
 						</span>

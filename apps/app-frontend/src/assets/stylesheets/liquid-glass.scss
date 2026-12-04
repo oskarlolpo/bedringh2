@@ -302,11 +302,10 @@ html.liquid-glass .btn:not(.btn-transparent):not(.btn-primary):not(.expanded-but
 	--_glass-background-opaque: var(--_background-color);
 }
 
-/** Quiet/outlined controls keep their native backgrounds paired with their native hover/focus colors. */
+/** Quiet controls keep their native backgrounds paired with their native hover/focus colors. */
 html.liquid-glass
 	:is(
 		.button-frame--quiet,
-		.button-frame--outlined,
 		:where(.btn.btn-transparent:not(.expanded-button)),
 		.nav-button
 	):not(.app-sidebar .sidebar-default-content *):not(.bedringh-window-controls *) {
@@ -317,20 +316,9 @@ html.liquid-glass
 	}
 }
 
-/** Keep outlined-control compositing inside its rounded bounds during native filter/opacity states. */
-html.liquid-glass .button-frame--outlined:not(.app-sidebar .sidebar-default-content *):not(.bedringh-window-controls *) {
-	contain: paint;
-
-	&::after {
-		-webkit-backdrop-filter: none;
-		backdrop-filter: none;
-	}
-}
-
 html.liquid-glass
 	:is(
 		.button-frame--base,
-		.button-frame--outlined,
 		.button-frame--quiet,
 		.btn:not(.btn-primary):not(.expanded-button),
 		.button-base,
