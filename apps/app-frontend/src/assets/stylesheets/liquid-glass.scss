@@ -268,10 +268,10 @@ html.liquid-glass
 	:is(
 		.button-frame--base,
 		.button-frame--colored,
-		:where(.btn:not(.btn-transparent)),
+		:where(.btn:not(.btn-transparent):not(.expanded-button)),
 		.button-base,
 		:where(button[role='switch'])
-	) {
+	):not(.app-sidebar .sidebar-default-content *) {
 	@include glass-decoration(var(--glass-background-subtle), var(--surface-4));
 
 	&::after {
@@ -303,7 +303,7 @@ html.liquid-glass .button-frame--colored {
 	--_glass-background-opaque: var(--button-color);
 }
 
-html.liquid-glass .btn:not(.btn-transparent) {
+html.liquid-glass .btn:not(.btn-transparent):not(.expanded-button):not(.app-sidebar .sidebar-default-content *) {
 	--_glass-background: color-mix(
 		in srgb,
 		var(--_background-color) calc(var(--glass-opacity-strong) * 100%),
@@ -317,9 +317,9 @@ html.liquid-glass
 	:is(
 		.button-frame--quiet,
 		.button-frame--outlined,
-		:where(.btn.btn-transparent),
+		:where(.btn.btn-transparent:not(.expanded-button)),
 		.nav-button
-	) {
+	):not(.app-sidebar .sidebar-default-content *) {
 	@include glass-decoration(transparent, $replace-background: false);
 
 	&::after {
@@ -328,7 +328,7 @@ html.liquid-glass
 }
 
 /** Keep outlined-control compositing inside its rounded bounds during native filter/opacity states. */
-html.liquid-glass .button-frame--outlined {
+html.liquid-glass .button-frame--outlined:not(.app-sidebar .sidebar-default-content *) {
 	contain: paint;
 
 	&::after {
@@ -343,11 +343,11 @@ html.liquid-glass
 		.button-frame--colored,
 		.button-frame--outlined,
 		.button-frame--quiet,
-		.btn,
+		.btn:not(.expanded-button),
 		.button-base,
 		.nav-button,
 		button[role='switch']
-	) {
+	):not(.app-sidebar .sidebar-default-content *) {
 	&:hover:not(:disabled):not(.disabled):not([aria-disabled='true'])::after,
 	&:focus-visible:not(:disabled):not(.disabled):not(
 			[aria-disabled='true']
@@ -358,32 +358,6 @@ html.liquid-glass
 
 html.liquid-glass .nav-button::after {
 	z-index: -2;
-}
-
-html.liquid-glass
-	.app-sidebar
-	.sidebar-default-content
-	> div:first-child
-	> div {
-	position: relative;
-	@include glass-decoration(var(--glass-background-subtle), var(--surface-4));
-	box-shadow: var(--glass-shadow);
-
-	&::after {
-		box-shadow: none;
-	}
-}
-
-html.liquid-glass
-	.app-sidebar
-	.sidebar-default-content
-	> div:first-child
-	.accordion-content
-	> div
-	> div
-	> div {
-	background-color: transparent;
-	background-image: none;
 }
 
 html.liquid-glass button[role='switch'][aria-checked='true'] {
