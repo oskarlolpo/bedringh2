@@ -267,11 +267,10 @@ html.liquid-glass .from-bg-raised.to-transparent {
 html.liquid-glass
 	:is(
 		.button-frame--base,
-		.button-frame--colored,
-		:where(.btn:not(.btn-transparent):not(.expanded-button)),
+		:where(.btn:not(.btn-transparent):not(.btn-primary):not(.expanded-button)),
 		.button-base,
 		:where(button[role='switch'])
-	):not(.app-sidebar .sidebar-default-content *) {
+	):not(.app-sidebar .sidebar-default-content *):not(.bedringh-window-controls *) {
 	@include glass-decoration(var(--glass-background-subtle), var(--surface-4));
 
 	&::after {
@@ -294,16 +293,7 @@ html.liquid-glass .button-frame--base {
 	);
 }
 
-html.liquid-glass .button-frame--colored {
-	--_glass-background: color-mix(
-		in srgb,
-		var(--button-color) calc(var(--glass-opacity-strong) * 100%),
-		transparent
-	);
-	--_glass-background-opaque: var(--button-color);
-}
-
-html.liquid-glass .btn:not(.btn-transparent):not(.expanded-button):not(.app-sidebar .sidebar-default-content *) {
+html.liquid-glass .btn:not(.btn-transparent):not(.btn-primary):not(.expanded-button):not(.app-sidebar .sidebar-default-content *):not(.bedringh-window-controls *) {
 	--_glass-background: color-mix(
 		in srgb,
 		var(--_background-color) calc(var(--glass-opacity-strong) * 100%),
@@ -319,7 +309,7 @@ html.liquid-glass
 		.button-frame--outlined,
 		:where(.btn.btn-transparent:not(.expanded-button)),
 		.nav-button
-	):not(.app-sidebar .sidebar-default-content *) {
+	):not(.app-sidebar .sidebar-default-content *):not(.bedringh-window-controls *) {
 	@include glass-decoration(transparent, $replace-background: false);
 
 	&::after {
@@ -328,7 +318,7 @@ html.liquid-glass
 }
 
 /** Keep outlined-control compositing inside its rounded bounds during native filter/opacity states. */
-html.liquid-glass .button-frame--outlined:not(.app-sidebar .sidebar-default-content *) {
+html.liquid-glass .button-frame--outlined:not(.app-sidebar .sidebar-default-content *):not(.bedringh-window-controls *) {
 	contain: paint;
 
 	&::after {
@@ -340,19 +330,28 @@ html.liquid-glass .button-frame--outlined:not(.app-sidebar .sidebar-default-cont
 html.liquid-glass
 	:is(
 		.button-frame--base,
-		.button-frame--colored,
 		.button-frame--outlined,
 		.button-frame--quiet,
-		.btn:not(.expanded-button),
+		.btn:not(.btn-primary):not(.expanded-button),
 		.button-base,
 		.nav-button,
 		button[role='switch']
-	):not(.app-sidebar .sidebar-default-content *) {
+	):not(.app-sidebar .sidebar-default-content *):not(.bedringh-window-controls *) {
 	&:hover:not(:disabled):not(.disabled):not([aria-disabled='true'])::after,
 	&:focus-visible:not(:disabled):not(.disabled):not(
 			[aria-disabled='true']
 		)::after {
 		border-color: var(--glass-border-strong);
+	}
+}
+
+html.liquid-glass .bedringh-window-controls :is(.button-frame--quiet, .button-base, .expanded-button) {
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+
+	&::after {
+		content: none;
+		border: 0;
 	}
 }
 
