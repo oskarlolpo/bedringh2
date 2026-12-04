@@ -177,7 +177,7 @@ function cardActionType(action: CardAction) {
 
 function cardActionColor(action: CardAction) {
 	const type = cardActionType(action)
-	return type === 'colored' || type === 'quiet' ? action.color : undefined
+	return type === 'colored' || type === 'quiet' || type === 'outlined' ? action.color : undefined
 }
 
 function cardActionClass(action: CardAction) {
