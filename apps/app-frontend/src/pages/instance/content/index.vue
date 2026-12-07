@@ -1616,16 +1616,26 @@ async function initProjects(cacheBehaviour?: CacheBehaviour, staleTime = 0) {
 	applyContentData(contentData)
 	if (instance.value.loader?.toLowerCase() === 'horizon') {
 		const horizonMods = await invoke<
-			Array<{ id: string; name: string; file_name: string; enabled: boolean; size: number }>
+			Array<{
+				id: string
+				name: string
+				author?: string
+				version?: string
+				icon_url?: string
+				folder?: string
+				file_name: string
+				enabled: boolean
+				size: number
+			}>
 		>('plugin:bedrock|horizon_list_installed_mods', {
 			instancePath: instance.value.path,
 		}).catch(() => [])
 		const existingPaths = new Set(projects.value.map((p) => p.file_path))
 		const mapped: ContentItem[] = (horizonMods ?? [])
-			.filter((m) => !existingPaths.has(`horizon-mods/${m.file_name}`))
+			.filter((m) => !existingPaths.has(`${m.folder || 'horizon-mods'}/${m.file_name}`))
 			.map((m) => ({
 				file_name: m.file_name,
-				file_path: `horizon-mods/${m.file_name}`,
+				file_path: `${m.folder || 'horizon-mods'}/${m.file_name}`,
 				hash: m.id,
 				size: m.size,
 				enabled: m.enabled,
@@ -1634,7 +1644,19 @@ async function initProjects(cacheBehaviour?: CacheBehaviour, staleTime = 0) {
 					id: m.id,
 					slug: m.id,
 					title: m.name,
-					icon_url: `https://raw.githubusercontent.com/eltanschauung/horizon-mods/main/icons/${m.id}.png`,
+					icon_url:
+						m.icon_url ||
+						`https://dl.playhorizon.dev/mods/pages/icons/${m.id}.png`,
+				},
+				version: {
+					id: m.version || '26.3',
+					version_number: m.version || '26.3',
+					file_name: m.file_name,
+				},
+				owner: {
+					id: m.author || 'Horizon',
+					name: m.author || 'Horizon',
+					type: 'user',
 				},
 				has_update: false,
 				update_version_id: null,

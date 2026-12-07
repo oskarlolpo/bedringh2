@@ -24,10 +24,12 @@
 - **События и рендер:**
   - Обновлены сгенерированные `postcard`-биндинги `ModLoader` (убрана ошибка `Failed to decode app event from channel: variant not implemented`).
   - Добавлена защита от ошибки `TresJS` (`Cannot read properties of null (reading 'scene')`) при размонтировании 3D-превью скина.
-- **Horizon (страница мода, поиск и стиль):**
-  - Добавлена внутренняя страница мода Horizon (`/horizon-mod/:id`, `HorizonProject.vue`) с описанием, списком версий, кнопкой установки и встроенным переводом (`horizon_get_mod_details`).
-  - Исправлен перевод описаний в поиске (`use-search-translation.ts`): корректно обновляются и восстанавливаются поля `description` и `summary`.
-  - В `BrowseHorizon.vue` исправлены хлебные крошки (`useBreadcrumb` / `useRootBreadcrumb`), загрузка локальных иконок сборок через `convertFileSrc` и акцентный стиль (`outlined` + `brand`) для кнопок уже установленных модов.
+- **Horizon (страница мода, поиск, моды и запуск):**
+  - Страница мода Horizon (`HorizonProject.vue`) переведена на стандартные компоненты Modrinth UI (`ProjectPageHeader`, `ProjectSidebarLinks`, `ProjectSidebarCreators`, `ProjectSidebarTags`, `ProjectSidebarDetails`, `ProjectPageDescription` с рендером Markdown, `ProjectPageVersions`), с отображением авторов, лицензии и ссылок на GitHub / Issues.
+  - Подключён живой индекс `dl.playhorizon.dev/mods/index.json` с категориями, тегами и поддержкой нативных модов (`native-mod` в `horizon-native-mods/`); в `BrowseHorizon.vue` подвязана фильтрация по категориям.
+  - Добавлена очистка `horizon-mod.toml` внутри `.hmod` после проверки SHA-256 для совместимости с `Horizon Nightly`, а на вкладке «Контент» отображаются реальный автор и версия вместо «Неизвестно».
+  - Убран ложный вызов «Установка компонентов» при каждом запуске (проверка по `asset-index.json` / `.horizon-prepare.lock` / `--check` и локальному кэшу без лишнего запроса к GitHub API), добавлены автоустановка `vc_redist.x64.exe` и синхронизация pinned-манифеста `26.3.json`.
+  - Исправлены перевод описаний в поиске (`use-search-translation.ts`), краш `ProjectSidebarCompatibility` (`project_types?.includes`) и `ReferenceError: cleanTitle is not defined` в `project/Index.vue`.
 
 ## [0.0.45] - 2026-12-04
 

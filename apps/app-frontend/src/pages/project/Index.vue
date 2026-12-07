@@ -981,6 +981,10 @@ async function fetchProjectData() {
 		const meta =
 			metaMap[rawName.toLowerCase()] ||
 			metaMap[rawName.replace(/§[0-9a-fk-or]/gi, '').trim().toLowerCase()]
+		const cleanTitle =
+			(meta?.title || meta?.name || rawName).replace(/§[0-9a-fk-or]/gi, '').trim() || rawName
+		const authorName = meta?.author || meta?.authors?.[0] || 'Unknown'
+		const avatarUrl = meta?.icon_url || meta?.avatar_url || undefined
 		const rawMetaSum = meta?.summary || meta?.description || 'Bedrock Addon'
 		const cleanMetaSummary = rawMetaSum
 			.replace(/<script[\s\S]*?<\/script>/gi, '')

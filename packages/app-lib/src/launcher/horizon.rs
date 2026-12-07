@@ -256,56 +256,101 @@ async fn download_and_extract_horizon(
 
     let client = reqwest::Client::builder()
         .user_agent("bedringh-launcher/1.0")
+        .connect_timeout(std::time::Duration::from_secs(20))
+        .timeout(std::time::Duration::from_secs(300))
         .build()
         .unwrap_or_default();
 
-    let resp = client.get(url).send().await?;
-    if !resp.status().is_success() {
-        return Err(crate::ErrorKind::LauncherError(format!(
-            "Не удалось скачать Horizon ({}): HTTP {}",
-            url,
-            resp.status()
-        ))
-        .into());
-    }
-
-    let total_bytes = resp.content_length().unwrap_or(0);
-    let mut downloaded: u64 = 0;
-    let mut file = fs::File::create(&archive_path).await?;
-    let mut stream = resp.bytes_stream();
-    use futures::StreamExt;
-    let mut last_percent: u64 = 0;
-
-    while let Some(chunk) = stream.next().await {
-        let bytes = chunk?;
-        file.write_all(&bytes).await?;
-        downloaded += bytes.len() as u64;
-
-        if total_bytes > 0 {
-            let pct = ((downloaded * 45) / total_bytes).min(45);
-            if pct != last_percent {
-                last_percent = pct;
-                if let Some(bar) = loading_bar {
-                    let _ = emit_loading(bar, pct as f64, Some("Downloading Horizon..."));
+    let mut last_err: Option<crate::Error> = None;
+    for attempt in 1..=3 {
+        let resp = match client.get(url).send().await {
+            Ok(r) if r.status().is_success() => r,
+            Ok(r) => {
+                last_err = Some(
+                    crate::ErrorKind::LauncherError(format!(
+                        "Не удалось скачать Horizon ({}): HTTP {}",
+                        url,
+                        r.status()
+                    ))
+                    .into(),
+                );
+                if attempt < 3 {
+                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                 }
-                if let Some(rep) = reporter {
-                    let _ = rep
-                        .update(
-                            InstallPhaseId::DownloadingMinecraft,
-                            Some(InstallProgress {
-                                current: downloaded,
-                                total: total_bytes,
-                                secondary: None,
-                            }),
-                            phase_details.clone(),
-                        )
-                        .await;
+                continue;
+            }
+            Err(e) => {
+                last_err = Some(e.into());
+                if attempt < 3 {
+                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                }
+                continue;
+            }
+        };
+
+        let total_bytes = resp.content_length().unwrap_or(0);
+        let mut downloaded: u64 = 0;
+        let mut file = fs::File::create(&archive_path).await?;
+        let mut stream = resp.bytes_stream();
+        use futures::StreamExt;
+        let mut last_percent: u64 = 0;
+        let mut stream_err: Option<crate::Error> = None;
+
+        while let Some(chunk) = stream.next().await {
+            match chunk {
+                Ok(bytes) => {
+                    file.write_all(&bytes).await?;
+                    downloaded += bytes.len() as u64;
+
+                    if total_bytes > 0 {
+                        let pct = ((downloaded * 45) / total_bytes).min(45);
+                        if pct != last_percent {
+                            last_percent = pct;
+                            if let Some(bar) = loading_bar {
+                                let _ = emit_loading(bar, pct as f64, Some("Downloading Horizon..."));
+                            }
+                            if let Some(rep) = reporter {
+                                let _ = rep
+                                    .update(
+                                        InstallPhaseId::DownloadingMinecraft,
+                                        Some(InstallProgress {
+                                            current: downloaded,
+                                            total: total_bytes,
+                                            secondary: None,
+                                        }),
+                                        phase_details.clone(),
+                                    )
+                                    .await;
+                            }
+                        }
+                    }
+                }
+                Err(e) => {
+                    stream_err = Some(e.into());
+                    break;
                 }
             }
         }
+
+        if let Some(err) = stream_err {
+            drop(file);
+            let _ = fs::remove_file(&archive_path).await;
+            last_err = Some(err);
+            if attempt < 3 {
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            }
+            continue;
+        }
+
+        file.flush().await?;
+        drop(file);
+        last_err = None;
+        break;
     }
-    file.flush().await?;
-    drop(file);
+
+    if let Some(err) = last_err {
+        return Err(err);
+    }
 
     if let Some(bar) = loading_bar {
         let _ = emit_loading(bar, 48.0, Some("Extracting Horizon..."));
@@ -445,6 +490,63 @@ async fn ensure_server_jar(
     Ok(Some(server_jar))
 }
 
+async fn ensure_vc_redist_on_windows(caches_dir: &Path) -> Result<()> {
+    #[cfg(windows)]
+    {
+        let sys_root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string());
+        let vcruntime = PathBuf::from(&sys_root).join("System32").join("vcruntime140.dll");
+        let msvcp = PathBuf::from(&sys_root).join("System32").join("msvcp140.dll");
+        if vcruntime.exists() && msvcp.exists() {
+            return Ok(());
+        }
+
+        let redist_dir = caches_dir.join("horizon");
+        fs::create_dir_all(&redist_dir).await?;
+        let installer_path = redist_dir.join("vc_redist.x64.exe");
+
+        if !installer_path.exists() {
+            let client = reqwest::Client::builder()
+                .user_agent("bedringh-launcher/1.0")
+                .timeout(std::time::Duration::from_secs(120))
+                .build()
+                .unwrap_or_default();
+            let resp = client
+                .get("https://aka.ms/vs/17/release/vc_redist.x64.exe")
+                .send()
+                .await?;
+            if !resp.status().is_success() {
+                return Err(crate::ErrorKind::LauncherError(format!(
+                    "Не удалось скачать Visual C++ Redistributable: HTTP {}",
+                    resp.status()
+                ))
+                .into());
+            }
+            let bytes = resp.bytes().await?;
+            fs::write(&installer_path, &bytes).await?;
+        }
+
+        let mut cmd = Command::new(&installer_path);
+        cmd.args(["/install", "/quiet", "/norestart"]);
+        cmd.creation_flags(0x0800_0000);
+        let status = cmd.status().await.map_err(|e| {
+            crate::ErrorKind::LauncherError(format!(
+                "Не удалось установить Visual C++ Redistributable (нужен для Horizon): {e}"
+            ))
+        })?;
+        // 0 = success, 3010 = reboot required, 1638 = newer version already installed
+        if !matches!(status.code(), Some(0) | Some(3010) | Some(1638)) {
+            return Err(crate::ErrorKind::LauncherError(format!(
+                "Ошибка установки Visual C++ Redistributable (код {:?}). Установите vc_redist.x64.exe вручную.",
+                status.code()
+            ))
+            .into());
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = caches_dir;
+    Ok(())
+}
+
 async fn run_horizon_prepare(
     prepare_exe: &Path,
     server_jar: Option<&Path>,
@@ -455,6 +557,7 @@ async fn run_horizon_prepare(
     let mut cmd = Command::new(prepare_exe);
     cmd.current_dir(horizon_root)
         .arg("--prepare")
+        .arg("--complete")
         .arg("--minecraft-dir")
         .arg(mc_dir)
         .arg("--root")
@@ -563,6 +666,8 @@ pub async fn install_horizon(
     };
 
     if let Some(prep) = &prepare_exe {
+        ensure_vc_redist_on_windows(&state.directories.caches_dir()).await?;
+
         let horizon_root = prep.parent().unwrap_or(&build_dir);
         let (lock_mc_version, lock_java_major) =
             ensure_pinned_manifest(state, horizon_root, &mc_version).await?;
@@ -576,9 +681,11 @@ pub async fn install_horizon(
             .join("horizon-client")
             .join(&prep_mc_version);
 
-        if !resources_dir.join("horizon-prepare.json").exists()
-            && !check_resources_ready(prep, &resources_dir).await
-        {
+        let resources_ready = resources_dir.join("asset-index.json").exists()
+            || resources_dir.join(".horizon-prepare.lock").exists()
+            || check_resources_ready(prep, &resources_dir).await;
+
+        if !resources_ready {
             if let Some(bar) = effective_bar {
                 let _ = emit_loading(bar, 55.0, Some("Downloading Minecraft 26.3 assets..."));
             }
@@ -599,6 +706,22 @@ pub async fn install_horizon(
                 phase_details.clone(),
             )
             .await?;
+
+            // Ensure meta/versions/<ver>/<ver>.json matches Horizon's pinned manifest
+            let pinned_manifest = horizon_root
+                .join(".local")
+                .join("minecraft")
+                .join(&prep_mc_version)
+                .join("manifest.json");
+            if pinned_manifest.exists() {
+                let meta_ver_json = state
+                    .directories
+                    .version_dir(&prep_mc_version)
+                    .join(format!("{prep_mc_version}.json"));
+                if let Ok(pinned_bytes) = fs::read(&pinned_manifest).await {
+                    let _ = fs::write(&meta_ver_json, &pinned_bytes).await;
+                }
+            }
 
             let server_jar = ensure_server_jar(state, &version_info).await?;
             let mc_dir = state.directories.metadata_dir();
@@ -667,13 +790,36 @@ pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMe
     let instance_path =
         crate::api::instance::get_full_path_by_path(&instance.path).await?;
 
-    let selected = resolve_selected_version(content_set.loader_version.as_deref()).await;
+    let (build_id, build_label) = match content_set
+        .loader_version
+        .as_deref()
+        .filter(|s| !s.trim().is_empty() && *s != "latest")
+    {
+        Some(ver) => {
+            let local_dir = state
+                .directories
+                .caches_dir()
+                .join("horizon")
+                .join("builds")
+                .join(sanitize_dir_segment(ver));
+            if find_file_recursive(&local_dir, client_exe_name()).is_some() {
+                (ver.to_string(), ver.to_string())
+            } else {
+                let selected = resolve_selected_version(Some(ver)).await;
+                (selected.id, selected.label)
+            }
+        }
+        None => {
+            let selected = resolve_selected_version(None).await;
+            (selected.id, selected.label)
+        }
+    };
     let build_dir = state
         .directories
         .caches_dir()
         .join("horizon")
         .join("builds")
-        .join(sanitize_dir_segment(&selected.id));
+        .join(sanitize_dir_segment(&build_id));
 
     let mc_version = if content_set.game_version.trim().is_empty() {
         DEFAULT_GAME_VERSION.to_string()
@@ -695,7 +841,22 @@ pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMe
                 .join(&mc_version)
         });
 
-    if client_exe_opt.is_none() || !resources_dir.exists() {
+    let prepare_exe_opt = find_file_recursive(&build_dir, prepare_exe_name());
+    let resources_ready = if client_exe_opt.is_some() {
+        if resources_dir.join("asset-index.json").exists()
+            || resources_dir.join(".horizon-prepare.lock").exists()
+        {
+            true
+        } else if let Some(prep) = &prepare_exe_opt {
+            check_resources_ready(prep, &resources_dir).await
+        } else {
+            resources_dir.exists()
+        }
+    } else {
+        false
+    };
+
+    if !resources_ready {
         let details = InstallPhaseDetails::Minecraft {
             game_version: mc_version.clone(),
             loader: content_set.loader,
@@ -769,7 +930,7 @@ pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMe
 
     crate::state::emit_legacy_log_pub(
         &instance.id,
-        &format!("Launching Horizon ({})...", selected.label),
+        &format!("Launching Horizon ({build_label})..."),
     );
 
     let process = state

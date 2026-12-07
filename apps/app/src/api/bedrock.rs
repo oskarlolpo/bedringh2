@@ -36,15 +36,17 @@ pub async fn horizon_search_mods(
     offset: Option<usize>,
     limit: Option<usize>,
     sort: Option<String>,
+    categories: Option<Vec<String>>,
 ) -> Result<HorizonModSearchResponse> {
     Ok(theseus::launcher::horizon_mods::search_mods(
-        query, offset, limit, sort,
-    ))
+        query, offset, limit, sort, categories,
+    )
+    .await)
 }
 
 #[tauri::command]
 pub async fn horizon_get_mod_details(project_id: String) -> Result<HorizonModDetails> {
-    Ok(theseus::launcher::horizon_mods::get_mod_details(&project_id)?)
+    Ok(theseus::launcher::horizon_mods::get_mod_details(&project_id).await?)
 }
 
 #[tauri::command]

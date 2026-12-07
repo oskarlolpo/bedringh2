@@ -119,10 +119,43 @@ const [categories, loaders, gameVersions] = await Promise.all([
 	get_game_versions().catch(() => []),
 ])
 
-const tags = ref<Tags>({
-	categories: categories ?? [],
-	loaders: loaders ?? [],
-	gameVersions: gameVersions ?? [],
+const HORIZON_MOD_CATEGORY_SLUGS = new Set([
+	'adventure',
+	'decoration',
+	'economy',
+	'equipment',
+	'food',
+	'game-mechanics',
+	'library',
+	'magic',
+	'management',
+	'minigame',
+	'mobs',
+	'optimization',
+	'social',
+	'storage',
+	'technology',
+	'transportation',
+	'utility',
+	'worldgen',
+])
+
+const tags = computed<Tags>(() => {
+	const rawCats = categories ?? []
+	if (projectType.value === 'mod') {
+		return {
+			categories: rawCats.filter(
+				(c) => c.project_type === 'mod' && HORIZON_MOD_CATEGORY_SLUGS.has(c.name),
+			),
+			loaders: [],
+			gameVersions: [],
+		}
+	}
+	return {
+		categories: rawCats,
+		loaders: loaders ?? [],
+		gameVersions: gameVersions ?? [],
+	}
 })
 
 async function refreshInstanceAndInstalled() {
@@ -313,12 +346,34 @@ async function search(requestParams: string) {
 		const limit = parseInt(params.get('limit') || '20', 10) || 20
 		const offset = parseInt(params.get('offset') || '0', 10) || 0
 		const sort = params.get('index') || 'downloads'
+		const selectedCategories = new Set<string>()
+		for (const f of searchState?.currentFilters?.value ?? []) {
+			if (f.type === 'category' && !f.negative && f.option) {
+				selectedCategories.add(f.option)
+			}
+		}
+		const facetsRaw = params.get('facets')
+		if (facetsRaw) {
+			try {
+				const groups = JSON.parse(facetsRaw) as string[][]
+				for (const g of groups) {
+					for (const item of g) {
+						if (typeof item === 'string' && item.startsWith('categories:')) {
+							selectedCategories.add(item.slice('categories:'.length))
+						}
+					}
+				}
+			} catch {
+				// ignore malformed facets
+			}
+		}
 
 		const res = await invoke<HorizonModSearchResponse>('plugin:bedrock|horizon_search_mods', {
 			query,
 			offset,
 			limit,
 			sort,
+			categories: selectedCategories.size > 0 ? Array.from(selectedCategories) : null,
 		})
 
 		const hits = res.hits.map((item) => ({
@@ -333,7 +388,7 @@ async function search(requestParams: string) {
 			display_categories: item.categories,
 			loaders: ['horizon'],
 			project_types: ['mod'],
-			author: item.author,
+			author: item.author || (item as any).authors?.[0] || 'Horizon',
 			latest_version: item.latest_version,
 			installed: installedHorizonIds.value.has(item.project_id),
 		})) as unknown as Labrinth.Search.v3.ResultSearchProject[]
