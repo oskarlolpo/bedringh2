@@ -192,7 +192,7 @@ fn metadata_order(loader: Option<ModLoader>) -> [ModMetadataKind; 5] {
             ModMetadataKind::Fabric,
             ModMetadataKind::Quilt,
         ],
-        Some(ModLoader::Vanilla) | Some(ModLoader::Bedrock) | None => [
+        Some(ModLoader::Vanilla) | Some(ModLoader::Bedrock) | Some(ModLoader::Horizon) | None => [
             ModMetadataKind::Fabric,
             ModMetadataKind::Quilt,
             ModMetadataKind::NeoForge,

@@ -210,7 +210,7 @@ export function useDownloadManager() {
 				canceling: false,
 				canPause: false,
 				canCancel: false,
-				title: bar.title || 'Bedrock / Установка',
+				title: bar.title || 'Установка компонентов',
 				iconUrl: null,
 				text: bar.message ?? '',
 				progress,

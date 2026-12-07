@@ -474,6 +474,12 @@ fn main() {
                 InlinedPlugin::new()
                     .commands(&[
                         "fetch_bedrock_versions",
+                        "fetch_horizon_versions",
+                        "horizon_search_mods",
+                        "horizon_list_installed_mods",
+                        "horizon_install_mod",
+                        "horizon_toggle_mod",
+                        "horizon_delete_mod",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,
@@ -542,6 +548,13 @@ fn main() {
                         "local_server_get_logs",
                         "local_server_get_status",
                         "local_server_get_metrics",
+                        "local_server_download_core",
+                        "local_server_create_backup",
+                        "local_server_list_backups",
+                        "local_server_restore_backup",
+                        "local_server_delete_backup",
+                        "local_server_generate_scripts",
+                        "local_server_scan_addons",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,

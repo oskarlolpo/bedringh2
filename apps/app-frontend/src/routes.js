@@ -75,6 +75,11 @@ export default new createRouter({
 			component: Pages.BrowseBedrock,
 		},
 		{
+			path: '/browse/horizon/:projectType',
+			name: 'Discover Horizon content',
+			component: Pages.BrowseHorizon,
+		},
+		{
 			path: '/skins',
 			name: 'Skin selector',
 			component: Pages.Skins,

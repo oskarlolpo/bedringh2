@@ -66,6 +66,79 @@ fn calculate_dir_size(path: &Path) -> u64 {
 }
 
 
+fn required_java_major(game_version: &str) -> u32 {
+    let base = game_version.split('-').next().unwrap_or(game_version).trim();
+    let mut parts = base.split('.');
+    let major: u32 = parts.next().and_then(|p| p.parse().ok()).unwrap_or(1);
+    let minor: u32 = parts.next().and_then(|p| p.parse().ok()).unwrap_or(21);
+    let patch: u32 = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
+
+    if major >= 26 {
+        25
+    } else if major > 1 || minor > 20 || (minor == 20 && patch >= 5) {
+        21
+    } else if minor >= 17 {
+        17
+    } else {
+        8
+    }
+}
+
+fn find_java_in_dir(dir: &Path, target_ver: &str) -> Option<String> {
+    if !dir.exists() {
+        return None;
+    }
+    let entries = std::fs::read_dir(dir).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        if name.contains(target_ver) {
+            let java_exe = path.join("bin").join(if cfg!(windows) { "java.exe" } else { "java" });
+            if java_exe.exists() {
+                return Some(java_exe.to_string_lossy().to_string());
+            }
+        }
+    }
+    None
+}
+
+async fn resolve_java_for_version(game_version: &str) -> String {
+    let required = required_java_major(game_version);
+    let target_str = required.to_string();
+
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        let launcher_java_dir = PathBuf::from(&appdata).join("com.bedringh.app").join("meta").join("java_versions");
+        if let Some(found) = find_java_in_dir(&launcher_java_dir, &target_str) {
+            return found;
+        }
+    }
+
+    if cfg!(windows) {
+        let standard_paths = [
+            r"C:\Program Files\Microsoft",
+            r"C:\Program Files\Eclipse Adoptium",
+            r"C:\Program Files\BellSoft",
+            r"C:\Program Files\Amazon Corretto",
+            r"C:\Program Files\Zulu",
+            r"C:\Program Files\Java",
+        ];
+        for sp in &standard_paths {
+            if let Some(found) = find_java_in_dir(Path::new(sp), &target_str) {
+                return found;
+            }
+        }
+    }
+
+    // Automatically download the required JRE via Bedringh JRE manager if missing
+    if let Ok(java_path) = theseus::jre::auto_install_java(required).await {
+        if java_path.exists() {
+            return java_path.to_string_lossy().to_string();
+        }
+    }
+
+    find_java_executable()
+}
+
 fn find_java_executable() -> String {
     // 1. On Windows, prioritize Java 21, then Java 17 from standard vendor installations
     // (Microsoft, Eclipse Adoptium, BellSoft, Corretto, Zulu, Oracle)
@@ -102,7 +175,22 @@ fn find_java_executable() -> String {
         }
     }
 
-    // 2. Try JAVA_HOME
+    // 2. Check Bedringh launcher-managed Java installations in APPDATA/Bedringh/meta/java_versions
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        let java_dir = PathBuf::from(appdata).join("Bedringh").join("meta").join("java_versions");
+        if java_dir.exists() {
+            if let Ok(entries) = std::fs::read_dir(&java_dir) {
+                for entry in entries.flatten() {
+                    let java_exe = entry.path().join("bin").join(if cfg!(windows) { "java.exe" } else { "java" });
+                    if java_exe.exists() {
+                        return java_exe.to_string_lossy().to_string();
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Try JAVA_HOME
     if let Ok(jh) = std::env::var("JAVA_HOME") {
         let jh_path = PathBuf::from(&jh).join("bin").join(if cfg!(windows) { "java.exe" } else { "java" });
         if jh_path.exists() {
@@ -1673,10 +1761,10 @@ pub async fn local_server_start(
         if Path::new(&custom).exists() {
             custom
         } else {
-            find_java_executable()
+            resolve_java_for_version(&game_version).await
         }
     } else {
-        find_java_executable()
+        resolve_java_for_version(&game_version).await
     };
 
     // Synchronize user_jvm_args.txt with user-selected RAM & JVM flags (ATLauncher architecture)

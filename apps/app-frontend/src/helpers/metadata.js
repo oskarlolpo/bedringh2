@@ -19,5 +19,31 @@ export async function get_loader_versions(loader) {
 			})),
 		}
 	}
+	if (loader === 'horizon') {
+		const versions = await invoke('plugin:bedrock|fetch_horizon_versions').catch(() => [])
+		const list = versions.length
+			? versions
+			: [
+					{
+						id: 'v0.2.97.1',
+						label: '0.2.97.1 (Offline)',
+						game_version: '26.3',
+						stable: true,
+					},
+				]
+		return {
+			gameVersions: [
+				{
+					id: '26.3',
+					stable: true,
+					loaders: list.map((v) => ({
+						id: v.id,
+						label: v.label,
+						stable: v.stable,
+					})),
+				},
+			],
+		}
+	}
 	return await invoke('plugin:metadata|metadata_get_loader_versions', { loader })
 }

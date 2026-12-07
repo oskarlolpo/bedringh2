@@ -44,7 +44,12 @@ pub(crate) async fn create_instance(
             &io::canonicalize(&full_path)?.display()
         );
 
-        let loader_version = if input.loader != ModLoader::Vanilla
+        let loader_version = if input.loader == ModLoader::Horizon {
+            input
+                .loader_version
+                .clone()
+                .filter(|v| !v.trim().is_empty())
+        } else if input.loader != ModLoader::Vanilla
             && input.loader != ModLoader::Bedrock
         {
             get_loader_version_from_profile(

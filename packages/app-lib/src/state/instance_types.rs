@@ -85,6 +85,7 @@ pub enum ModLoader {
     Quilt,
     NeoForge,
     Bedrock,
+    Horizon,
 }
 
 impl ModLoader {
@@ -96,6 +97,7 @@ impl ModLoader {
             Self::Quilt => "quilt",
             Self::NeoForge => "neoforge",
             Self::Bedrock => "bedrock",
+            Self::Horizon => "horizon",
         }
     }
 
@@ -107,6 +109,7 @@ impl ModLoader {
             Self::Quilt => "quilt",
             Self::NeoForge => "neo",
             Self::Bedrock => "bedrock",
+            Self::Horizon => "horizon",
         }
     }
 
@@ -118,6 +121,7 @@ impl ModLoader {
             "quilt" => Self::Quilt,
             "neoforge" => Self::NeoForge,
             "bedrock" => Self::Bedrock,
+            "horizon" => Self::Horizon,
             _ => Self::Vanilla,
         }
     }

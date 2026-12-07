@@ -14,6 +14,7 @@ export const loaderDisplayNames: Record<string, string> = {
 	folia: 'Folia',
 	bukkit: 'Bukkit',
 	bedrock: 'Bedrock',
+	horizon: 'Horizon',
 	vanilla: 'Vanilla',
 }
 

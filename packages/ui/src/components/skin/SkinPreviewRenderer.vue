@@ -104,6 +104,7 @@ import * as THREE from 'three';
 import {
 	computed,
 	nextTick,
+	onErrorCaptured,
 	onMounted,
 	onUnmounted,
 	ref,
@@ -129,6 +130,12 @@ import {
 
 import { useDynamicFontSize } from '../../composables';
 import { createRadialSpotlightShader, syncDamageFlashShader } from './skin-preview-shader';
+
+onErrorCaptured((err) => {
+	if (err instanceof TypeError && err.message.includes("reading 'scene'")) {
+		return false;
+	}
+});
 
 const props = withDefaults(
 	defineProps<{

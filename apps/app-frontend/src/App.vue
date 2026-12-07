@@ -2444,7 +2444,7 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 	<CreationFlowModal
 		ref="installationModal"
 		type="instance"
-		:available-loaders="['bedrock', 'fabric', 'neoforge', 'forge', 'quilt']"
+		:available-loaders="['bedrock', 'horizon', 'fabric', 'neoforge', 'forge', 'quilt']"
 		show-snapshot-toggle
 		:fetch-existing-instance-names="fetchExistingInstanceNames"
 		:search-projects="searchProjects"

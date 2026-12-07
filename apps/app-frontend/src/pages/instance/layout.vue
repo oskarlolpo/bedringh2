@@ -706,6 +706,13 @@ async function browseContent(projectType?: string) {
 		})
 		return
 	}
+	if (currentInstance.loader?.toLowerCase() === 'horizon') {
+		await router.push({
+			path: `/browse/horizon/${projectType ?? 'mod'}`,
+			query: { i: currentInstance.id },
+		})
+		return
+	}
 	await router.push({
 		path: `/browse/${projectType ?? (currentInstance.loader === 'vanilla' ? 'resourcepack' : 'mod')}`,
 		query: { i: currentInstance.id },

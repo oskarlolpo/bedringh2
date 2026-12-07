@@ -857,6 +857,10 @@ function deserialize_MOD_LOADER(d) {
         return {
             tag: "bedrock"
         };
+    case 6:
+        return {
+            tag: "horizon"
+        };
     default:
         throw "variant not implemented"
     }

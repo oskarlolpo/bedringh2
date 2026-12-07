@@ -35,6 +35,8 @@ mod args;
 mod sandbox;
 
 pub mod bedrock;
+pub mod horizon;
+pub mod horizon_mods;
 pub mod download;
 pub mod hooks;
 pub mod inject;
@@ -543,6 +545,18 @@ pub async fn install_minecraft_with_reporter(
         return Ok::<(), crate::Error>(());
     }
 
+    if content_set.loader == ModLoader::Horizon {
+        return horizon::install_horizon(
+            &state,
+            instance,
+            content_set,
+            loading_bar.as_ref(),
+            reporter.as_ref(),
+            &phase_details,
+        )
+        .await;
+    }
+
     let (minecraft, version_index) =
         resolve_minecraft_manifest(&content_set.game_version, &state).await?;
     let version = &minecraft.versions[version_index];
@@ -926,7 +940,7 @@ pub(crate) async fn refresh_installed_version_info(
             continue;
         }
         let content_set = metadata.applied_content_set;
-        if content_set.loader == ModLoader::Bedrock {
+        if content_set.loader == ModLoader::Bedrock || content_set.loader == ModLoader::Horizon {
             continue;
         }
         let Some(version) = catalog
@@ -1152,6 +1166,10 @@ pub async fn launch_minecraft(
     // (no Java, no Minecraft manifest, UWP/GDK packaging).
     if content_set.loader == ModLoader::Bedrock {
         return bedrock::launch_bedrock(context).await;
+    }
+
+    if content_set.loader == ModLoader::Horizon {
+        return horizon::launch_horizon(context).await;
     }
 
     let state = State::get().await?;

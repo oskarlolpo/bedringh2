@@ -118,6 +118,7 @@ import {
 	versionChangesGameVersion,
 } from '@modrinth/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -815,6 +816,21 @@ async function toggleDisableMod(
 	const originalFilePath = mod.file_path
 
 	try {
+		if (
+			instance.value.loader?.toLowerCase() === 'horizon' &&
+			mod.file_path.startsWith('horizon-mods/')
+		) {
+			const modId = mod.project?.id || mod.file_name.replace(/\.hmod$/, '')
+			const nextEnabled = desiredEnabled ?? !mod.enabled
+			await invoke('plugin:bedrock|horizon_toggle_mod', {
+				instancePath: instance.value.path,
+				modId,
+				enabled: nextEnabled,
+			})
+			mod.enabled = nextEnabled
+			return
+		}
+
 		const newPath = await toggle_disable_project(instance.value.id, mod.file_path, desiredEnabled)
 		const newFileName = fileNameFromPath(newPath)
 		const enabled = !newPath.endsWith('.disabled')
@@ -860,6 +876,19 @@ async function removeMod(mod: ContentItem) {
 
 	try {
 		const removedPath = mod.file_path
+		if (
+			instance.value.loader?.toLowerCase() === 'horizon' &&
+			removedPath.startsWith('horizon-mods/')
+		) {
+			const modId = mod.project?.id || mod.file_name.replace(/\.hmod$/, '')
+			await invoke('plugin:bedrock|horizon_delete_mod', {
+				instancePath: instance.value.path,
+				modId,
+			})
+			projects.value = projects.value.filter((x) => removedPath !== x.file_path)
+			return
+		}
+
 		await remove_project(instance.value.id, removedPath)
 		projects.value = projects.value.filter((x) => removedPath !== x.file_path)
 
@@ -1585,6 +1614,35 @@ async function initProjects(cacheBehaviour?: CacheBehaviour, staleTime = 0) {
 		staleTime,
 	})
 	applyContentData(contentData)
+	if (instance.value.loader?.toLowerCase() === 'horizon') {
+		const horizonMods = await invoke<
+			Array<{ id: string; name: string; file_name: string; enabled: boolean; size: number }>
+		>('plugin:bedrock|horizon_list_installed_mods', {
+			instancePath: instance.value.path,
+		}).catch(() => [])
+		const existingPaths = new Set(projects.value.map((p) => p.file_path))
+		const mapped: ContentItem[] = (horizonMods ?? [])
+			.filter((m) => !existingPaths.has(`horizon-mods/${m.file_name}`))
+			.map((m) => ({
+				file_name: m.file_name,
+				file_path: `horizon-mods/${m.file_name}`,
+				hash: m.id,
+				size: m.size,
+				enabled: m.enabled,
+				project_type: 'mod',
+				project: {
+					id: m.id,
+					slug: m.id,
+					title: m.name,
+					icon_url: `https://raw.githubusercontent.com/eltanschauung/horizon-mods/main/icons/${m.id}.png`,
+				},
+				has_update: false,
+				update_version_id: null,
+			})) as unknown as ContentItem[]
+		if (mapped.length > 0) {
+			projects.value = [...mapped, ...projects.value]
+		}
+	}
 }
 
 function applyContentData(contentData: InstanceContentData) {

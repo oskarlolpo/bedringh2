@@ -27,7 +27,7 @@ const installedBoostMods = ref<string[]>([])
 
 const isJava = computed(() => {
 	const l = props.instance.loader?.toLowerCase()
-	return l !== 'bedrock'
+	return l !== 'bedrock' && l !== 'horizon'
 })
 
 const isVanilla = computed(() => {

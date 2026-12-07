@@ -499,6 +499,17 @@ const gameVersionOptions = computed<ComboboxOption<string>[]>(() => {
 
 	// For loaders with per-version data, only show game versions that have builds
 	if (selectedLoader.value && selectedLoader.value !== 'vanilla') {
+		if (selectedLoader.value === 'horizon') {
+			const manifest = ctx.loaderVersionsCache.value['horizon']
+			const versionsList = manifest?.gameVersions?.length
+				? manifest.gameVersions
+				: [{ id: '26.3', stable: true }]
+			return versionsList.map((x: any) => ({
+				value: x.id,
+				label: `${x.id} (Horizon)`,
+			}))
+		}
+
 		if (selectedLoader.value === 'bedrock') {
 			const manifest = ctx.loaderVersionsCache.value['bedrock']
 			if (!manifest?.gameVersions) return []

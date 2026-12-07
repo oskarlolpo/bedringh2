@@ -282,6 +282,7 @@ pub(super) fn shared_loader_label(
         ModLoader::Quilt => "Quilt",
         ModLoader::NeoForge => "NeoForge",
         ModLoader::Bedrock => "Bedrock",
+        ModLoader::Horizon => "Horizon",
     };
 
     match loader_version {

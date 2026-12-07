@@ -316,7 +316,7 @@ pub fn inject_klmaster_mod(
     loader: ModLoader,
     game_version: &str,
 ) {
-    if loader == ModLoader::Vanilla || loader == ModLoader::Bedrock {
+    if loader == ModLoader::Vanilla || loader == ModLoader::Bedrock || loader == ModLoader::Horizon {
         return;
     }
 

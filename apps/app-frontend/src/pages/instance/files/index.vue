@@ -382,11 +382,7 @@ async function handleDeduplicate() {
 <template>
 	<ReadyTransition :pending="firstPaintPending">
 		<div class="flex flex-col gap-4">
-			<div class="rounded-xl border border-border/40 bg-surface px-4 py-3 flex items-center justify-between gap-4">
-				<div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-					<span class="text-sm font-semibold text-foreground">Оптимизация дискового пространства:</span>
-					<span class="text-xs text-secondary">объединение одинаковых модов через жесткие ссылки (Hardlinks)</span>
-				</div>
+			<div class="flex items-center justify-end">
 				<Button
 					type="outlined"
 					size="sm"
