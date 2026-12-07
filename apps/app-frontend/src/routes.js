@@ -80,6 +80,11 @@ export default new createRouter({
 			component: Pages.BrowseHorizon,
 		},
 		{
+			path: '/horizon-mod/:id',
+			name: 'Horizon Mod',
+			component: Pages.HorizonProject,
+		},
+		{
 			path: '/skins',
 			name: 'Skin selector',
 			component: Pages.Skins,

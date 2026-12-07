@@ -136,13 +136,15 @@ export function useSearchTranslation() {
             throw new Error('Translation service unreachable - no text was translated.')
         }
 
-        return hits.map((hit, idx) => {
-            const pos = hitIndices.indexOf(idx)
-            if (pos === -1 || !translatedTexts[pos]) return hit
-            return hit.description !== undefined
-                ? { ...hit, description: translatedTexts[pos] }
-                : { ...hit, summary: translatedTexts[pos] }
-        })
+		return hits.map((hit, idx) => {
+			const pos = hitIndices.indexOf(idx)
+			if (pos === -1 || !translatedTexts[pos]) return hit
+			return {
+				...hit,
+				...(hit.description !== undefined ? { description: translatedTexts[pos] } : {}),
+				...(hit.summary !== undefined ? { summary: translatedTexts[pos] } : {}),
+			}
+		})
     }
 
     /**
@@ -153,14 +155,16 @@ export function useSearchTranslation() {
 
         // Restore originals
         if (isTranslated.value) {
-            const restored = hits.map((hit) => {
-                const id = getId(hit)
-                const original = originalSummaries.get(id)
-                if (original === undefined) return hit
-                return hit.description !== undefined
-                    ? { ...hit, description: original }
-                    : { ...hit, summary: original }
-            })
+			const restored = hits.map((hit) => {
+				const id = getId(hit)
+				const original = originalSummaries.get(id)
+				if (original === undefined) return hit
+				return {
+					...hit,
+					...(hit.description !== undefined ? { description: original } : {}),
+					...(hit.summary !== undefined ? { summary: original } : {}),
+				}
+			})
             isTranslated.value = false
             return restored
         }

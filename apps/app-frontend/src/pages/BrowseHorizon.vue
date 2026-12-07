@@ -15,9 +15,8 @@ import {
 	useVIntl,
 } from '@modrinth/ui'
 import { useQueryClient } from '@tanstack/vue-query'
-import { invoke } from '@tauri-apps/api/core'
-import { openUrl } from '@tauri-apps/plugin-opener'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { convertFileSrc, invoke } from '@tauri-apps/api/core'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { get_search_results_v3 } from '@/helpers/cache.js'
@@ -28,8 +27,12 @@ import {
 } from '@/helpers/instance'
 import { get_categories, get_game_versions, get_loaders } from '@/helpers/tags'
 import type { GameInstance } from '@/helpers/types'
+import {
+	type BreadcrumbDefinition,
+	useBreadcrumb,
+	useRootBreadcrumb,
+} from '@/providers/breadcrumbs'
 import { injectContentInstall } from '@/providers/content-install'
-import { useBreadcrumbs } from '@/store/breadcrumbs'
 
 type HorizonModSearchItem = {
 	project_id: string
@@ -65,7 +68,6 @@ const { formatMessage } = useVIntl()
 const debugLog = useDebugLogger('BrowseHorizon')
 const route = useRoute()
 const queryClient = useQueryClient()
-const breadcrumbs = useBreadcrumbs()
 
 const messages = defineMessages({
 	gameVersionProvidedByInstance: {
@@ -102,7 +104,14 @@ const projectType = computed<ProjectType>(() => {
 	return 'mod'
 })
 
-const selectableProjectTypes = computed<ProjectType[]>(() => ['mod', 'resourcepack', 'shader'])
+const selectableProjectTypes = computed(() => {
+	const suffix = instanceId.value ? `?i=${encodeURIComponent(instanceId.value)}` : ''
+	return [
+		{ label: 'Моды', href: `/browse/horizon/mod${suffix}` },
+		{ label: 'Ресурспаки', href: `/browse/horizon/resourcepack${suffix}` },
+		{ label: 'Шейдеры', href: `/browse/horizon/shader${suffix}` },
+	]
+})
 
 const [categories, loaders, gameVersions] = await Promise.all([
 	get_categories().catch(() => []),
@@ -122,12 +131,6 @@ async function refreshInstanceAndInstalled() {
 	if (!inst) return
 	instance.value = inst
 
-	breadcrumbs.setContext({
-		name: 'Discover Horizon content',
-		link: route.fullPath,
-		query: route.query,
-	})
-
 	const [modrinthIds, horizonMods] = await Promise.all([
 		getInstalledProjectIds(inst.id).catch(() => []),
 		invoke<HorizonInstalledMod[]>('plugin:bedrock|horizon_list_installed_mods', {
@@ -141,25 +144,51 @@ async function refreshInstanceAndInstalled() {
 
 await refreshInstanceAndInstalled()
 
+const instanceBreadcrumb = instanceId.value
+	? useBreadcrumb({
+			slot: 'instance',
+			id: () => `instance:${instanceId.value ?? ''}`,
+			label: () => instance.value?.name ?? formatMessage(commonMessages.loadingLabel),
+			visual: () => ({
+				type: 'image',
+				src: instance.value?.icon_path ? convertFileSrc(instance.value.icon_path) : undefined,
+				alt: instance.value?.name,
+				tintBy: instanceId.value ?? '',
+			}),
+			to: () => `/instance/${encodeURIComponent(instanceId.value ?? '')}/`,
+		})
+	: undefined
+
+const browseBreadcrumbDef: BreadcrumbDefinition = {
+	slot: 'browse',
+	id: () => `browse-horizon:${projectType.value}:${instanceId.value ?? 'global'}`,
+	label: () => 'Поиск контента Horizon',
+	to: () => route.fullPath,
+}
+
+if (instanceBreadcrumb) {
+	useBreadcrumb(browseBreadcrumbDef, { parent: instanceBreadcrumb })
+} else {
+	useRootBreadcrumb(browseBreadcrumbDef)
+}
+
 const combinedProvidedFilters = computed(() => {
-	if (!instance.value) return []
-	if (projectType.value === 'mod') {
-		return [
-			{ type: 'game_version', option: `game_version:${instance.value.game_version}` },
-			{ type: 'mod_loader', option: 'mod_loader:horizon' },
-		]
+	if (!instance.value || projectType.value === 'mod') return []
+	const gv = instance.value.game_version
+	if (gv && tags.value.gameVersions.some((v) => v.version === gv)) {
+		return [{ type: 'game_version', option: gv }]
 	}
-	return [{ type: 'game_version', option: `game_version:${instance.value.game_version}` }]
+	return []
 })
 
 const installContext = computed(() => {
 	if (!instance.value) return undefined
 	return {
-		instanceId: instance.value.id,
-		instanceName: instance.value.name,
-		instanceIcon: instance.value.icon_path ?? undefined,
-		gameVersion: instance.value.game_version,
+		id: instance.value.id,
+		name: instance.value.name,
 		loader: instance.value.loader,
+		gameVersion: instance.value.game_version,
+		iconSrc: instance.value.icon_path ? convertFileSrc(instance.value.icon_path) : null,
 	}
 })
 
@@ -217,8 +246,8 @@ function getCardActions(
 				icon: isInstalling ? SpinnerIcon : isInstalled ? CheckIcon : PlusIcon,
 				iconClass: isInstalling ? 'animate-spin' : undefined,
 				disabled: isInstalled || isInstalling || !instance.value,
-				color: isInstalled ? 'standard' : 'brand',
-				type: isInstalled ? 'transparent' : 'outlined',
+				color: 'brand',
+				type: 'outlined',
 				onClick: () => installHorizonMod(result),
 			},
 		]
@@ -239,8 +268,8 @@ function getCardActions(
 			icon: isInstalling ? SpinnerIcon : isInstalled ? CheckIcon : PlusIcon,
 			iconClass: isInstalling ? 'animate-spin' : undefined,
 			disabled: isInstalled || isInstalling || !instance.value,
-			color: isInstalled ? 'standard' : 'brand',
-			type: isInstalled ? 'transparent' : 'outlined',
+			color: 'brand',
+			type: 'outlined',
 			onClick: async () => {
 				if (!instance.value) return
 				const next = new Set(installingIds.value)
@@ -298,7 +327,6 @@ async function search(requestParams: string) {
 			name: item.title,
 			title: item.title,
 			summary: item.description,
-			description: item.description,
 			downloads: item.downloads,
 			icon_url: item.icon_url,
 			categories: item.categories,
@@ -397,14 +425,19 @@ onUnmounted(() => {
 	unlistenProfiles?.()
 })
 
+watch([instanceId, projectType], () => {
+	void refreshInstanceAndInstalled()
+})
+
 provideBrowseManager({
 	tags,
 	projectType,
 	...searchState,
 	getProjectLink: (result: Labrinth.Search.v3.ResultSearchProject) => {
 		if (projectType.value === 'mod') {
-			return () => {
-				void openUrl(`https://playhorizon.dev/mods/${result.slug ?? result.project_id}`)
+			return {
+				path: `/horizon-mod/${result.project_id ?? result.slug}`,
+				query: { ...route.query, b: route.fullPath },
 			}
 		}
 		return {

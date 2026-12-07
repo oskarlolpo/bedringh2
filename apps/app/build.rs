@@ -476,6 +476,7 @@ fn main() {
                         "fetch_bedrock_versions",
                         "fetch_horizon_versions",
                         "horizon_search_mods",
+                        "horizon_get_mod_details",
                         "horizon_list_installed_mods",
                         "horizon_install_mod",
                         "horizon_toggle_mod",

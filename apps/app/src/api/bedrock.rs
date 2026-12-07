@@ -2,7 +2,7 @@ use crate::api::Result;
 use theseus::bedrock::BedrockVersion;
 use theseus::launcher::horizon::HorizonVersion;
 use theseus::launcher::horizon_mods::{
-    HorizonInstalledMod, HorizonModSearchResponse,
+    HorizonInstalledMod, HorizonModDetails, HorizonModSearchResponse,
 };
 
 pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
@@ -11,6 +11,7 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             fetch_bedrock_versions,
             fetch_horizon_versions,
             horizon_search_mods,
+            horizon_get_mod_details,
             horizon_list_installed_mods,
             horizon_install_mod,
             horizon_toggle_mod,
@@ -39,6 +40,11 @@ pub async fn horizon_search_mods(
     Ok(theseus::launcher::horizon_mods::search_mods(
         query, offset, limit, sort,
     ))
+}
+
+#[tauri::command]
+pub async fn horizon_get_mod_details(project_id: String) -> Result<HorizonModDetails> {
+    Ok(theseus::launcher::horizon_mods::get_mod_details(&project_id)?)
 }
 
 #[tauri::command]

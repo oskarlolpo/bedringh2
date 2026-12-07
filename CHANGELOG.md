@@ -24,6 +24,10 @@
 - **События и рендер:**
   - Обновлены сгенерированные `postcard`-биндинги `ModLoader` (убрана ошибка `Failed to decode app event from channel: variant not implemented`).
   - Добавлена защита от ошибки `TresJS` (`Cannot read properties of null (reading 'scene')`) при размонтировании 3D-превью скина.
+- **Horizon (страница мода, поиск и стиль):**
+  - Добавлена внутренняя страница мода Horizon (`/horizon-mod/:id`, `HorizonProject.vue`) с описанием, списком версий, кнопкой установки и встроенным переводом (`horizon_get_mod_details`).
+  - Исправлен перевод описаний в поиске (`use-search-translation.ts`): корректно обновляются и восстанавливаются поля `description` и `summary`.
+  - В `BrowseHorizon.vue` исправлены хлебные крошки (`useBreadcrumb` / `useRootBreadcrumb`), загрузка локальных иконок сборок через `convertFileSrc` и акцентный стиль (`outlined` + `brand`) для кнопок уже установленных модов.
 
 ## [0.0.45] - 2026-12-04
 

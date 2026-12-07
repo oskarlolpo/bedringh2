@@ -120,6 +120,74 @@ fn resolve_best_version<'a>(proj: &'a RawHorizonProject) -> Option<&'a RawHorizo
         .or_else(|| proj.versions.first())
 }
 
+#[derive(Debug, Serialize)]
+pub struct HorizonModVersionInfo {
+    pub version: String,
+    pub game: String,
+    pub file_name: String,
+    pub file_size: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct HorizonModDetails {
+    pub project_id: String,
+    pub slug: String,
+    pub title: String,
+    pub summary: String,
+    pub description: String,
+    pub authors: Vec<String>,
+    pub downloads: u64,
+    pub categories: Vec<String>,
+    pub icon_url: String,
+    pub source: Option<String>,
+    pub versions: Vec<HorizonModVersionInfo>,
+}
+
+pub fn get_mod_details(project_id: &str) -> Result<HorizonModDetails> {
+    let p = PARSED_INDEX
+        .projects
+        .iter()
+        .find(|p| p.id == project_id && p.kind == "mod")
+        .ok_or_else(|| {
+            crate::ErrorKind::LauncherError(format!("Мод '{project_id}' не найден в каталоге Horizon"))
+        })?;
+
+    let versions = p
+        .versions
+        .iter()
+        .filter_map(|v| {
+            let file = v.file.as_ref()?;
+            if file.sha256.is_empty() || is_revoked(&p.id, &file.sha256) {
+                return None;
+            }
+            Some(HorizonModVersionInfo {
+                version: v.version.clone(),
+                game: v.game.clone().unwrap_or_else(|| "26.3".to_string()),
+                file_name: file.name.clone(),
+                file_size: file.size,
+            })
+        })
+        .collect();
+
+    Ok(HorizonModDetails {
+        project_id: p.id.clone(),
+        slug: p.id.clone(),
+        title: p.name.clone(),
+        summary: p.summary.clone(),
+        description: if p.description.is_empty() {
+            p.summary.clone()
+        } else {
+            p.description.clone()
+        },
+        authors: p.authors.clone(),
+        downloads: p.downloads,
+        categories: p.categories.clone(),
+        icon_url: format!("{}{}.png", ICON_RAW_BASE, p.id),
+        source: None,
+        versions,
+    })
+}
+
 pub fn search_mods(
     query: Option<String>,
     offset: Option<usize>,
