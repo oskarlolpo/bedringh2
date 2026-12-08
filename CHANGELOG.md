@@ -30,6 +30,10 @@
   - Добавлена очистка `horizon-mod.toml` внутри `.hmod` после проверки SHA-256 для совместимости с `Horizon Nightly`, а на вкладке «Контент» отображаются реальный автор и версия вместо «Неизвестно».
   - Убран ложный вызов «Установка компонентов» при каждом запуске (проверка по `asset-index.json` / `.horizon-prepare.lock` / `--check` и локальному кэшу без лишнего запроса к GitHub API), добавлены автоустановка `vc_redist.x64.exe` и синхронизация pinned-манифеста `26.3.json`.
   - Исправлены перевод описаний в поиске (`use-search-translation.ts`), краш `ProjectSidebarCompatibility` (`project_types?.includes`) и `ReferenceError: cleanTitle is not defined` в `project/Index.vue`.
+  - Убран флаг `--complete` из `horizon-prepare` (заменён необязательным вызовом `horizon-prepare sounds`) для совместимости со сборкой `v0.2.97.1`.
+- **Bedrock Edition:**
+  - Исправлена ошибка регистрации старых UWP-версий (`0x80073CF3`): из `AppxManifest.xml` удаляется отсутствующая зависимость `Microsoft.Services.Store.Engagement`.
+  - Исправлено отображение прогресса «Распаковка переопределений» (`extracting_overrides`): передаются реальные байты вместо `0..100 Б`.
 
 ## [0.0.45] - 2026-12-04
 

@@ -435,6 +435,18 @@ pub async fn launch_bedrock(context: &InstanceLaunchContext) -> Result<ProcessMe
                 ])
                 .output();
 
+            // Ensure AppxManifest.xml doesn't require missing Store.Engagement dependency on old UWP builds (e.g. 1.16.200)
+            if let Ok(manifest_raw) = fs::read_to_string(&manifest_path).await {
+                let re_store = regex::Regex::new(
+                    r#"(?s)<[^>]*PackageDependency[^>]*Name="Microsoft\.Services\.Store\.Engagement"[^>]*/?>"#,
+                )
+                .unwrap();
+                let patched = re_store.replace_all(&manifest_raw, "").to_string();
+                if patched != manifest_raw {
+                    let _ = fs::write(&manifest_path, patched).await;
+                }
+            }
+
             log_metric("Registering unpacked UWP package...");
             let install_output = std::process::Command::new("powershell")
                 .creation_flags(0x08000000)

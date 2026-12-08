@@ -42,13 +42,18 @@ pub async fn extract_bedrock_package(
     )
     .await;
 
+    let archive_bytes = tokio::fs::metadata(&package_path)
+        .await
+        .map(|m| m.len())
+        .unwrap_or(1)
+        .max(1);
     if let Some(reporter) = reporter {
         let _ = reporter
             .update(
                 crate::install::model::InstallPhaseId::ExtractingOverrides,
                 Some(crate::install::model::InstallProgress {
                     current: 0,
-                    total: 100,
+                    total: archive_bytes,
                     secondary: None,
                 }),
                 phase_details.cloned().unwrap_or(crate::install::model::InstallPhaseDetails::Empty),
@@ -100,8 +105,8 @@ pub async fn extract_bedrock_package(
             .update(
                 crate::install::model::InstallPhaseId::ExtractingOverrides,
                 Some(crate::install::model::InstallProgress {
-                    current: 100,
-                    total: 100,
+                    current: archive_bytes,
+                    total: archive_bytes,
                     secondary: None,
                 }),
                 phase_details.cloned().unwrap_or(crate::install::model::InstallPhaseDetails::Empty),
@@ -129,12 +134,18 @@ async fn extract_zip(
             crate::Error::from(ErrorKind::OtherError(e.to_string()))
         })?;
 
-        let total_files = archive.len();
+        let total_files = archive.len().max(1);
+        let total_uncompressed: u64 = (0..archive.len())
+            .filter_map(|idx| archive.by_index(idx).ok().map(|f| f.size()))
+            .sum::<u64>()
+            .max(1);
+        let mut extracted_bytes: u64 = 0;
         let mut previous_pct = 0.0;
-        for i in 0..total_files {
+        for i in 0..archive.len() {
             let mut file = archive.by_index(i).map_err(|e| {
                 crate::Error::from(ErrorKind::OtherError(e.to_string()))
             })?;
+            extracted_bytes = extracted_bytes.saturating_add(file.size());
 
             let outpath = match file.enclosed_name() {
                 Some(path) => target_dir.join(path),
@@ -166,8 +177,8 @@ async fn extract_zip(
                     let _ = tokio::runtime::Handle::current().block_on(reporter.update(
                         crate::install::model::InstallPhaseId::ExtractingOverrides,
                         Some(crate::install::model::InstallProgress {
-                            current: pct as u64,
-                            total: 100,
+                            current: extracted_bytes.min(total_uncompressed),
+                            total: total_uncompressed,
                             secondary: None,
                         }),
                         phase_details_cloned.clone(),
@@ -265,8 +276,8 @@ async fn extract_7z(
                     let _ = tokio::runtime::Handle::current().block_on(reporter.update(
                         crate::install::model::InstallPhaseId::ExtractingOverrides,
                         Some(crate::install::model::InstallProgress {
-                            current: pct as u64,
-                            total: 100,
+                            current: extracted_size.min(assumed_total_size),
+                            total: assumed_total_size,
                             secondary: None,
                         }),
                         phase_details_cloned.clone(),

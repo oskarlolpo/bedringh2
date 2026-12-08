@@ -39,6 +39,13 @@ pub async fn patch_manifest(
     let re_custom_install_ext = regex::Regex::new(r#"(?s)<[^>]*Extension[^>]*Category="windows\.customInstall"[^>]*>.*?</[^>]*Extension>"#).unwrap();
     content = re_custom_install_ext.replace_all(&content, "").to_string();
 
+    // Удаляем зависимость Microsoft.Services.Store.Engagement, которая отсутствует на чистых Windows 10/11 и ломает Add-AppxPackage (0x80073CF3)
+    let re_store_engagement = regex::Regex::new(
+        r#"(?s)<[^>]*PackageDependency[^>]*Name="Microsoft\.Services\.Store\.Engagement"[^>]*/?>"#,
+    )
+    .unwrap();
+    content = re_store_engagement.replace_all(&content, "").to_string();
+
     // Мы НЕ меняем Identity Name, так как это ломает Xbox Live (gamingservicesui.exe crash).
     // Оригинальный Identity Name (Microsoft.MinecraftUWP) необходим для работы интеграции со Store и Xbox.
     tokio::fs::write(&manifest_path, content).await?;

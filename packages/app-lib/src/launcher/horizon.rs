@@ -557,7 +557,6 @@ async fn run_horizon_prepare(
     let mut cmd = Command::new(prepare_exe);
     cmd.current_dir(horizon_root)
         .arg("--prepare")
-        .arg("--complete")
         .arg("--minecraft-dir")
         .arg(mc_dir)
         .arg("--root")
@@ -596,6 +595,31 @@ async fn run_horizon_prepare(
         .into());
     }
     Ok(())
+}
+
+async fn try_prepare_horizon_sounds(
+    prepare_exe: &Path,
+    mc_dir: &Path,
+    horizon_root: &Path,
+    java_home: Option<&Path>,
+) {
+    let mut cmd = Command::new(prepare_exe);
+    cmd.current_dir(horizon_root)
+        .arg("sounds")
+        .arg("--minecraft-dir")
+        .arg(mc_dir)
+        .arg("--root")
+        .arg(horizon_root);
+    if let Some(jh) = java_home {
+        cmd.env("JAVA_HOME", jh);
+        let java_bin = jh.join("bin");
+        let old_path = std::env::var("PATH").unwrap_or_default();
+        let sep = if cfg!(windows) { ";" } else { ":" };
+        cmd.env("PATH", format!("{}{}{}", java_bin.to_string_lossy(), sep, old_path));
+    }
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000);
+    let _ = cmd.status().await;
 }
 
 pub async fn install_horizon(
@@ -758,6 +782,8 @@ pub async fn install_horizon(
                 Some(&java_home),
             )
             .await?;
+
+            try_prepare_horizon_sounds(prep, &mc_dir, horizon_root, Some(&java_home)).await;
         }
     }
 
