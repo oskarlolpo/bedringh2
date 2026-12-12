@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.0.47] - 2026-12-12
+
+### Fixed
+- **База данных настроек (issue #3):**
+  - Добавлена миграция `20261212120000_settings-legacy-ui-columns.sql`, создающая 19 отсутствующих колонок таблицы `settings` (`sync_features_across_devices`, `show_files_tab_in_instances`, `show_worlds_tab_in_instances`, `show_screenshots_tab_in_instances`, `show_skin_selector_in_sidebar`, `show_jump_in`, `always_show_copy_details`, `hide_installed_modpacks`, `advanced_filters_collapsed`, `dismissed_photosensitivity_filter_warning`, `friends_active_collapsed`, `friends_online_collapsed`, `friends_offline_collapsed`, `friends_pending_collapsed`, `refocus_on_game_close`, `compact_instance_cards`, `show_play_time`, `warn_on_unknown_modpacks`, `skip_non_essential_warnings`) со значениями по умолчанию из `settings.rs`. Исправлен сбой запуска `no such column: sync_features_across_devices` как на существующих, так и на чистых установках.
+  - В `db.rs` добавлена идемпотентная проверка `ensure_settings_legacy_columns` на случай, если колонки уже были добавлены пользователем вручную.
+- **Horizon (issue #4):**
+  - В релиз вошло удаление флага `--complete` из `horizon-prepare` (заменён необязательным вызовом `horizon-prepare sounds`), исправляющее ошибку `unrecognized argument: --complete` при создании сборки Horizon `v0.2.97.1`. Ранее коммит `716533806` не попал в `0.0.46` из-за сбоя Gradle в `modrinth-sandbox` на CI.
+- **Bedrock Edition:**
+  - В релиз вошли удаление отсутствующей зависимости `Microsoft.Services.Store.Engagement` из UWP `AppxManifest.xml` (`0x80073CF3`) и отображение реального прогресса распаковки в байтах.
+
 ## [0.0.46] - 2026-12-07
 
 ### Added

@@ -50,10 +50,31 @@ async fn open_migrated_app_db(db_path: &Path) -> crate::Result<Pool<Sqlite>> {
                     .await;
             }
             migrator.run(&pool).await?;
+        } else if err_str.contains("duplicate column name") {
+            tracing::warn!(
+                "Migration hit duplicate column (manual workaround already applied?), ensuring settings columns idempotently: {}",
+                err_str
+            );
+            ensure_settings_legacy_columns(&pool).await;
+            for migration in migrator.iter() {
+                if migration.version == 20261212120000 {
+                    let checksum_bytes: &[u8] = migration.checksum.as_ref();
+                    let _ = sqlx::query(
+                        "INSERT OR IGNORE INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time) VALUES (?, ?, CURRENT_TIMESTAMP, 1, ?, 0)",
+                    )
+                    .bind(migration.version)
+                    .bind(migration.description.as_ref())
+                    .bind(checksum_bytes)
+                    .execute(&pool)
+                    .await;
+                }
+            }
+            migrator.run(&pool).await?;
         } else {
             return Err(e.into());
         }
     }
+    ensure_settings_legacy_columns(&pool).await;
     record_current_app_version(&pool).await?;
 
     if let Err(err) = stale_data_cleanup(&pool).await {
@@ -122,4 +143,35 @@ async fn stale_data_cleanup(pool: &Pool<Sqlite>) -> crate::Result<()> {
     tx.commit().await?;
 
     Ok(())
+}
+
+async fn ensure_settings_legacy_columns(pool: &Pool<Sqlite>) {
+    const COLUMNS: &[(&str, i64)] = &[
+        ("sync_features_across_devices", 1),
+        ("show_files_tab_in_instances", 1),
+        ("show_worlds_tab_in_instances", 1),
+        ("show_screenshots_tab_in_instances", 1),
+        ("show_skin_selector_in_sidebar", 1),
+        ("show_jump_in", 1),
+        ("always_show_copy_details", 0),
+        ("hide_installed_modpacks", 0),
+        ("advanced_filters_collapsed", 1),
+        ("dismissed_photosensitivity_filter_warning", 0),
+        ("friends_active_collapsed", 0),
+        ("friends_online_collapsed", 0),
+        ("friends_offline_collapsed", 1),
+        ("friends_pending_collapsed", 1),
+        ("refocus_on_game_close", 0),
+        ("compact_instance_cards", 0),
+        ("show_play_time", 1),
+        ("warn_on_unknown_modpacks", 1),
+        ("skip_non_essential_warnings", 0),
+    ];
+
+    for (name, default_val) in COLUMNS {
+        let sql = format!(
+            "ALTER TABLE settings ADD COLUMN {name} INTEGER NOT NULL DEFAULT {default_val}"
+        );
+        let _ = sqlx::query(&sql).execute(pool).await;
+    }
 }
