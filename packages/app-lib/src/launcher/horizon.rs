@@ -454,6 +454,149 @@ async fn ensure_pinned_manifest(
     Ok((version, mc.java_major))
 }
 
+fn rule_allows_current_os(lib: &serde_json::Value) -> bool {
+    let Some(rules) = lib.get("rules").and_then(|r| r.as_array()) else {
+        return true;
+    };
+    let current_os = if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "osx"
+    } else {
+        "linux"
+    };
+    let mut allowed = false;
+    for rule in rules {
+        let action = rule.get("action").and_then(|a| a.as_str()).unwrap_or("");
+        let matches = if let Some(os) = rule.get("os") {
+            let name_ok = os
+                .get("name")
+                .and_then(|n| n.as_str())
+                .map(|n| n == current_os)
+                .unwrap_or(true);
+            let arch_ok = os
+                .get("arch")
+                .and_then(|a| a.as_str())
+                .map(|a| {
+                    if cfg!(target_arch = "aarch64") {
+                        a == "arm64" || a == "aarch64"
+                    } else {
+                        a == "x86_64" || a == "x64" || a == "x86"
+                    }
+                })
+                .unwrap_or(true);
+            name_ok && arch_ok
+        } else {
+            true
+        };
+        if matches {
+            allowed = action == "allow";
+        }
+    }
+    allowed
+}
+
+async fn ensure_pinned_manifest_files(
+    state: &State,
+    pinned_manifest_path: &Path,
+    mc_version: &str,
+) -> Result<()> {
+    let Ok(bytes) = fs::read(pinned_manifest_path).await else {
+        return Ok(());
+    };
+    let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return Ok(());
+    };
+
+    // 1. Ensure meta/versions/<ver>/<ver>.json matches pinned manifest
+    let meta_ver_dir = state.directories.version_dir(mc_version);
+    fs::create_dir_all(&meta_ver_dir).await?;
+    let meta_ver_json = meta_ver_dir.join(format!("{mc_version}.json"));
+    let _ = fs::write(&meta_ver_json, &bytes).await;
+
+    // 2. Ensure meta/versions/<ver>/<ver>.jar exists
+    let client_jar = meta_ver_dir.join(format!("{mc_version}.jar"));
+    if !client_jar.exists() {
+        if let Some(client_dl) = json.pointer("/downloads/client") {
+            if let Some(url) = client_dl.get("url").and_then(|u| u.as_str()) {
+                let sha1 = client_dl.get("sha1").and_then(|s| s.as_str());
+                let data = crate::util::fetch::fetch(
+                    url,
+                    sha1,
+                    None,
+                    None,
+                    &state.fetch_semaphore,
+                    &state.pool,
+                )
+                .await?;
+                fs::write(&client_jar, &data).await?;
+            }
+        }
+    }
+
+    // 3. Ensure pinned assetIndex (e.g. 34.json) matches pinned sha1
+    if let Some(ai) = json.get("assetIndex") {
+        if let (Some(id), Some(url), Some(sha1)) = (
+            ai.get("id").and_then(|v| v.as_str()),
+            ai.get("url").and_then(|v| v.as_str()),
+            ai.get("sha1").and_then(|v| v.as_str()),
+        ) {
+            let idx_dir = state.directories.assets_index_dir();
+            fs::create_dir_all(&idx_dir).await?;
+            let idx_path = idx_dir.join(format!("{id}.json"));
+            let data = crate::util::fetch::fetch(
+                url,
+                Some(sha1),
+                None,
+                None,
+                &state.fetch_semaphore,
+                &state.pool,
+            )
+            .await?;
+            fs::write(&idx_path, &data).await?;
+        }
+    }
+
+    // 4. Ensure all libraries required by pinned manifest for the current OS exist in meta/libraries
+    let libs_dir = state.directories.libraries_dir();
+    if let Some(libs) = json.get("libraries").and_then(|l| l.as_array()) {
+        for lib in libs {
+            if !rule_allows_current_os(lib) {
+                continue;
+            }
+            let Some(art) = lib.pointer("/downloads/artifact") else {
+                continue;
+            };
+            let (Some(rel_path), Some(url)) = (
+                art.get("path").and_then(|p| p.as_str()),
+                art.get("url").and_then(|u| u.as_str()),
+            ) else {
+                continue;
+            };
+            let dest = libs_dir.join(rel_path);
+            if dest.exists() {
+                continue;
+            }
+            if let Some(parent) = dest.parent() {
+                fs::create_dir_all(parent).await?;
+            }
+            let sha1 = art.get("sha1").and_then(|s| s.as_str());
+            let data = crate::util::fetch::fetch(
+                url,
+                sha1,
+                None,
+                None,
+                &state.fetch_semaphore,
+                &state.pool,
+            )
+            .await?;
+            fs::write(&dest, &data).await?;
+        }
+    }
+
+    Ok(())
+}
+
 async fn ensure_server_jar(
     state: &State,
     version_info: &daedalus::minecraft::VersionInfo,
@@ -714,11 +857,26 @@ pub async fn install_horizon(
                 let _ = emit_loading(bar, 55.0, Some("Downloading Minecraft 26.3 assets..."));
             }
 
+            let pinned_manifest = horizon_root
+                .join(".local")
+                .join("minecraft")
+                .join(&prep_mc_version)
+                .join("manifest.json");
+
             let (minecraft, version_index) =
                 crate::launcher::resolve_minecraft_manifest(&prep_mc_version, state).await?;
             let version = &minecraft.versions[version_index];
-            let version_info =
+            let mut version_info =
                 download::download_version_info(state, version, None, None, None, None).await?;
+            if pinned_manifest.exists() {
+                if let Ok(pinned_bytes) = fs::read(&pinned_manifest).await {
+                    if let Ok(pinned_info) =
+                        serde_json::from_slice::<daedalus::minecraft::VersionInfo>(&pinned_bytes)
+                    {
+                        version_info = pinned_info;
+                    }
+                }
+            }
             download::download_minecraft(
                 state,
                 &version_info,
@@ -731,20 +889,8 @@ pub async fn install_horizon(
             )
             .await?;
 
-            // Ensure meta/versions/<ver>/<ver>.json matches Horizon's pinned manifest
-            let pinned_manifest = horizon_root
-                .join(".local")
-                .join("minecraft")
-                .join(&prep_mc_version)
-                .join("manifest.json");
             if pinned_manifest.exists() {
-                let meta_ver_json = state
-                    .directories
-                    .version_dir(&prep_mc_version)
-                    .join(format!("{prep_mc_version}.json"));
-                if let Ok(pinned_bytes) = fs::read(&pinned_manifest).await {
-                    let _ = fs::write(&meta_ver_json, &pinned_bytes).await;
-                }
+                ensure_pinned_manifest_files(state, &pinned_manifest, &prep_mc_version).await?;
             }
 
             let server_jar = ensure_server_jar(state, &version_info).await?;
