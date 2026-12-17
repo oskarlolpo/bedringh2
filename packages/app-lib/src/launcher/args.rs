@@ -147,6 +147,10 @@ pub fn get_jvm_arguments(
             java_arch,
             quick_play_type,
         )?;
+        parsed_arguments.retain(|argument| {
+            java_major_version >= MIN_JAVA_FOR_BASE64_INTRINSICS_FLAG
+                || argument != DISABLE_BASE64_INTRINSICS
+        });
     } else {
         parsed_arguments.push(format!(
             "-Djava.library.path={}",

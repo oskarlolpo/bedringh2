@@ -481,6 +481,8 @@ fn main() {
                         "horizon_install_mod",
                         "horizon_toggle_mod",
                         "horizon_delete_mod",
+                        "horizon_native_status",
+                        "horizon_build_native_mods",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,

@@ -1,10 +1,10 @@
 use super::events::{InstallProgressReporter, emit_install_job};
 use super::model::{
-    InstallCleanup, InstallErrorContext, InstallErrorView, InstallJobDisplay,
-    InstallJobEventKind, InstallJobSnapshot, InstallJobState, InstallJobStatus,
-    InstallPhaseDetails, InstallPhaseId, InstallPostInstallEdit,
-    InstallProgress, InstallRequest, InstallRollbackState, InstallTarget,
-    SharedInstanceInstallData,
+    InstallCleanup, InstallErrorContext, InstallErrorView, InstallInstanceIcon,
+    InstallJobDisplay, InstallJobEventKind, InstallJobSnapshot, InstallJobState,
+    InstallJobStatus, InstallPhaseDetails, InstallPhaseId,
+    InstallPostInstallEdit, InstallProgress, InstallRequest,
+    InstallRollbackState, InstallTarget, SharedInstanceInstallData,
 };
 use super::shared_instance::{
     apply_shared_instance_content, apply_shared_instance_update,
@@ -92,8 +92,15 @@ pub async fn import_instance(
 
 pub async fn duplicate_instance(
     source_instance_id: String,
+    name: Option<String>,
+    icon: Option<InstallInstanceIcon>,
 ) -> crate::Result<InstallJobSnapshot> {
-    start(InstallRequest::DuplicateInstance { source_instance_id }).await
+    start(InstallRequest::DuplicateInstance {
+        source_instance_id,
+        name,
+        icon,
+    })
+    .await
 }
 
 pub async fn install_existing_instance(
@@ -607,7 +614,11 @@ async fn prepare_initial_instance(
             );
             set_instance_id(job_state, metadata.instance.id);
         }
-        InstallRequest::DuplicateInstance { source_instance_id } => {
+        InstallRequest::DuplicateInstance {
+            source_instance_id,
+            name,
+            icon,
+        } => {
             let metadata =
                 crate::state::get_instance(&source_instance_id, &state.pool)
                     .await?
@@ -616,13 +627,21 @@ async fn prepare_initial_instance(
                             "Unknown instance".to_string(),
                         )
                     })?;
+            let name = name
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+                .unwrap_or(metadata.instance.name);
+            let (icon_path, icon_config) = match icon {
+                Some(icon) => (icon.path, icon.config),
+                None => (metadata.instance.icon_path, metadata.icon_config),
+            };
             let created = crate::api::instance::create(
-                metadata.instance.name,
+                name,
                 metadata.applied_content_set.game_version,
                 metadata.applied_content_set.loader,
                 metadata.applied_content_set.loader_version,
-                metadata.instance.icon_path,
-                None,
+                icon_path,
+                icon_config,
                 metadata.link,
             )
             .await?;
@@ -976,7 +995,9 @@ async fn run_request(
             .await?;
             Ok(Some(instance_id))
         }
-        InstallRequest::DuplicateInstance { source_instance_id } => {
+        InstallRequest::DuplicateInstance {
+            source_instance_id, ..
+        } => {
             let Some(instance_id) = current_instance_id(job_state) else {
                 return Err(crate::ErrorKind::InputError(
                     "Install job is missing its instance id".to_string(),

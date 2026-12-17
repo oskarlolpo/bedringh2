@@ -1,9 +1,9 @@
 <script setup>
-import { EyeIcon, FolderOpenIcon, PlayIcon, SpinnerIcon, StopCircleIcon } from '@modrinth/assets'
+import { SpinnerIcon } from '@modrinth/assets'
 import {
 	Avatar,
-	commonMessages,
 	ContextMenu,
+	contextMenuEventForElement,
 	defineMessages,
 	injectNotificationManager,
 	useVIntl,
@@ -16,6 +16,7 @@ import { useRouter } from 'vue-router'
 import NavButton from '@/components/ui/NavButton.vue'
 import { useAppEvent } from '@/composables/use-app-event'
 import { handleSevereError } from '@/composables/use-error.js'
+import { useInstanceMenu } from '@/features/instances/use-instance-menu'
 import { trackEvent } from '@/helpers/analytics'
 import { getInstanceIconUrl, kill, run } from '@/helpers/instance'
 import { get_all } from '@/helpers/process'
@@ -28,8 +29,8 @@ const STORAGE_KEY = 'modrinth-quick-instance-count'
 
 const { handleError } = injectNotificationManager()
 const instancesQuery = useQuery(instanceListQueryOptions())
-const router = useRouter()
 const instanceOptions = ref()
+const { getInstanceOptions } = useInstanceMenu()
 const runningInstances = ref([])
 
 const { formatMessage } = useVIntl()
@@ -176,17 +177,9 @@ const messages = defineMessages({
 		id: 'app.quick-instance-switcher.drag-show-tooltip',
 		defaultMessage: 'Drag to show recent instances',
 	},
-	viewInstance: {
-		id: 'app.quick-instance-switcher.view-instance',
-		defaultMessage: 'View instance',
-	},
 	instanceActions: {
 		id: 'app.quick-instance-switcher.actions.label',
 		defaultMessage: 'Instance actions',
-	},
-	instanceLocked: {
-		id: 'app.quick-instance-switcher.instance-locked',
-		defaultMessage: 'This instance has been locked',
 	},
 })
 
@@ -225,39 +218,22 @@ async function stopInstance(instance) {
 }
 
 function openContextMenu(event, instance) {
-	const playing = runningInstances.value.includes(instance.id)
-	instanceOptions.value?.open(event, [
-		playing
-			? {
-					id: 'stop',
-					label: formatMessage(commonMessages.stopButton),
-					icon: StopCircleIcon,
-					tone: 'red',
-					action: () => stopInstance(instance),
-				}
-			: {
-					id: 'play',
-					label: formatMessage(commonMessages.playButton),
-					icon: PlayIcon,
-					tone: 'brand',
-					disabled: instance.quarantined || instance.install_stage !== 'installed',
-					tooltip: instance.quarantined ? formatMessage(messages.instanceLocked) : undefined,
-					action: () => playInstance(instance),
-				},
-		{ type: 'divider' },
-		{
-			id: 'open-instance',
-			label: formatMessage(messages.viewInstance),
-			icon: EyeIcon,
-			action: () => router.push(`/instance/${encodeURIComponent(instance.id)}`),
-		},
-		{
-			id: 'open-folder',
-			label: formatMessage(commonMessages.openFolderButton),
-			icon: FolderOpenIcon,
-			action: () => showInstanceInFolder(instance.id),
-		},
-	])
+	instanceOptions.value?.open(event, () =>
+		getInstanceOptions({
+			instance,
+			playing: runningInstances.value.includes(instance.id),
+			play: () => playInstance(instance),
+			stop: () => stopInstance(instance),
+			openFolder: () => showInstanceInFolder(instance.id),
+		}),
+	)
+}
+
+function handleInstanceKeydown(event, instance) {
+	if (event.key !== 'Enter' || !event.shiftKey) return
+	event.preventDefault()
+	event.stopPropagation()
+	openContextMenu(contextMenuEventForElement(event.currentTarget), instance)
 }
 </script>
 
@@ -278,7 +254,11 @@ function openContextMenu(event, instance) {
 			class="quick-instance-item"
 			@contextmenu.prevent.stop="(event) => openContextMenu(event, instance)"
 		>
-			<NavButton :to="`/instance/${encodeURIComponent(instance.id)}`" class="relative">
+			<NavButton
+				:to="`/instance/${encodeURIComponent(instance.id)}`"
+				class="relative"
+				@keydown="(event) => handleInstanceKeydown(event, instance)"
+			>
 				<Avatar
 					:src="getInstanceIconUrl(instance.icon_path)"
 					size="28px"

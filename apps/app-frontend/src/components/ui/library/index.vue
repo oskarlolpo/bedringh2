@@ -55,7 +55,10 @@ const {
 	selectedLibraryInstances,
 	setSelectedLibraryInstances,
 	toggleLibraryInstanceSelection,
+	openNewGroupModal,
 } = provideLibrary(toRef(props, 'instances'))
+
+defineExpose({ openNewGroupModal })
 
 const hasActiveFilters = computed(() =>
 	Object.values(filters.value).some((selectedValues) => selectedValues.length > 0),

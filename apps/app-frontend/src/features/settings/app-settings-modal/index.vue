@@ -417,7 +417,7 @@ const messages = defineMessages({
 							Bedringh {{ appInfo.version }}
 						</p>
 						<p class="m-0 text-xs text-secondary">
-							Modrinth App 0.24.0
+							Modrinth App 0.24.2
 						</p>
 						<p class="m-0 text-xs text-secondary">
 							<span v-if="appInfo.osPlatform === 'macos'">{{ formatMessage(messages.macos) }}</span>

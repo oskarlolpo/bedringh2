@@ -181,6 +181,11 @@ pub enum InstallRequest {
     },
     DuplicateInstance {
         source_instance_id: String,
+        #[serde(default)]
+        name: Option<String>,
+        /// When set, use this icon instead of copying the source instance icon.
+        #[serde(default)]
+        icon: Option<InstallInstanceIcon>,
     },
     InstallExistingInstance {
         instance_id: String,
@@ -200,6 +205,14 @@ pub enum InstallRequest {
         instance_id: String,
         updates: Vec<ContentUpdateSelection>,
     },
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct InstallInstanceIcon {
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub config: Option<InstanceIconConfig>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

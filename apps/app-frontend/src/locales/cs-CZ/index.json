@@ -3170,6 +3170,9 @@
   "app.settings.resource-management.store.unique.label": {
     "message": "Speciální"
   },
+  "app.settings.sandbox.folders.add": {
+    "message": "Přidat"
+  },
   "app.settings.sidebar.label.system": {
     "message": "Systém"
   },
@@ -3688,6 +3691,9 @@
   },
   "instance.server-modal.resource-pack": {
     "message": "Balíček textur"
+  },
+  "instance.settings.sidebar.label.game": {
+    "message": "Hra"
   },
   "instance.settings.tabs.general": {
     "message": "Obecné"

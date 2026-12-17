@@ -43,6 +43,7 @@ export type AppSettings = {
 	collapsed_navigation: boolean
 	hide_nametag_skins_page: boolean
 	advanced_rendering: boolean
+	app_zoom: number
 	native_decorations: boolean
 	toggle_sidebar: boolean
 	chibi_enabled?: boolean

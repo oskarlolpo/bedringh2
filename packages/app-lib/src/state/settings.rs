@@ -13,6 +13,8 @@ pub struct Settings {
 
     pub theme: Theme,
     pub locale: String,
+    #[serde(default = "default_app_zoom")]
+    pub app_zoom: i32,
     pub default_page: DefaultPage,
     pub collapsed_navigation: bool,
     pub hide_nametag_skins_page: bool,
@@ -70,6 +72,10 @@ pub struct Settings {
     pub version: usize,
 }
 
+fn default_app_zoom() -> i32 {
+    100
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Eq, Hash, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum FeatureFlag {
@@ -95,6 +101,7 @@ pub enum FeatureFlag {
     FriendsPendingCollapsed,
     DismissedPhotosensitivityFilterWarning,
     LocalhostSignIn,
+    AppZoom,
     BedrockUnlockerGdk,
     BedrockUnlockerUwp,
     KLauncherSkinSystem,
@@ -113,7 +120,7 @@ impl Settings {
             "
             SELECT
                 max_concurrent_writes, max_concurrent_downloads,
-                theme, locale, default_page, collapsed_navigation, hide_nametag_skins_page, advanced_rendering, native_decorations,
+                theme, locale, app_zoom, default_page, collapsed_navigation, hide_nametag_skins_page, advanced_rendering, native_decorations,
                 discord_rpc, developer_mode, telemetry, personalized_ads,
                 json(extra_launch_args) extra_launch_args, json(custom_env_vars) custom_env_vars,
                 mc_memory_max, mc_force_fullscreen, mc_game_resolution_x, mc_game_resolution_y, hide_on_process_start,
@@ -147,6 +154,7 @@ impl Settings {
             max_concurrent_writes: res.try_get::<i64, _>("max_concurrent_writes")? as usize,
             theme: Theme::from_string(&res.try_get::<String, _>("theme")?),
             locale: res.try_get("locale")?,
+            app_zoom: res.try_get::<i64, _>("app_zoom").unwrap_or(100).clamp(50, 200) as i32,
             default_page: DefaultPage::from_string(&res.try_get::<String, _>("default_page")?),
             collapsed_navigation: res.try_get::<i64, _>("collapsed_navigation")? == 1,
             hide_nametag_skins_page: res.try_get::<i64, _>("hide_nametag_skins_page")? == 1,
@@ -231,6 +239,7 @@ impl Settings {
         let feature_flags = serde_json::to_string(&self.feature_flags)?;
         let sandbox = serde_json::to_string(&self.sandbox)?;
         let version = self.version as i64;
+        let app_zoom = self.app_zoom.clamp(50, 200);
 
         sqlx::query(
             "
@@ -299,7 +308,8 @@ impl Settings {
                 skip_non_essential_warnings = $52,
 
                 version = $53,
-                sandbox = jsonb($54)
+                sandbox = jsonb($54),
+                app_zoom = $55
             ",
         )
         .bind(max_concurrent_writes)
@@ -356,6 +366,7 @@ impl Settings {
         .bind(self.skip_non_essential_warnings)
         .bind(version)
         .bind(sandbox)
+        .bind(app_zoom)
         .execute(exec)
         .await?;
 
@@ -391,6 +402,7 @@ impl Settings {
             ("warn_on_unknown_modpacks", "TRUE"),
             ("skip_non_essential_warnings", "FALSE"),
             ("sandbox", "'{}'"),
+            ("app_zoom", "100"),
         ] {
             if !existing.contains(col) {
                 let sql = format!(

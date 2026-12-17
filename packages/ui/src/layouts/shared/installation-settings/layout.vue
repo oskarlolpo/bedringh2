@@ -679,6 +679,7 @@ const messages = defineMessages({
 					</div>
 					<Admonition
 						v-if="isManagedModpack && (showModpackVersionActions || isLocalFile)"
+						:class="{ 'shadow-none': ctx.isApp }"
 						type="warning"
 						:header="ctx.managedModpackWarning?.value.admonitionHeader"
 					>
@@ -801,7 +802,10 @@ const messages = defineMessages({
 					<span class="text-lg font-semibold text-contrast">
 						{{ formatMessage(messages.editInstallationTitle) }}
 					</span>
-					<div class="flex flex-col gap-3 rounded-[20px] border border-solid border-surface-5 p-4">
+					<div
+						class="card-surface flex flex-col gap-3 rounded-[20px] border-surface-5 bg-transparent p-4"
+						:class="{ 'shadow-none': ctx.isApp }"
+					>
 						<div class="flex flex-col gap-2.5">
 							<span class="font-semibold text-contrast">
 								{{ formatMessage(commonMessages.platformLabel) }}

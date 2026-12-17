@@ -295,6 +295,11 @@ pub(super) async fn missing_or_invalid_runtime_file(
         }
     }
 
+    let index_path = assets_index_path(st, version);
+    if !index_path.try_exists()? {
+        return Ok(Some(index_path));
+    }
+
     Ok(None)
 }
 
@@ -325,17 +330,35 @@ fn missing_client_bytes(
     })
 }
 
-fn missing_assets_index_bytes(
+fn assets_index_path(
+    st: &State,
+    version: &GameVersionInfo,
+) -> std::path::PathBuf {
+    st.directories
+        .assets_index_dir()
+        .join(format!("{}.json", &version.asset_index.id))
+}
+
+fn assets_index_matches(bytes: &[u8], version: &GameVersionInfo) -> bool {
+    sha1_smol::Sha1::from(bytes).hexdigest()
+        == version.asset_index.sha1.to_string()
+}
+
+pub(super) async fn assets_index_is_current(
+    st: &State,
+    version: &GameVersionInfo,
+) -> bool {
+    io::read(assets_index_path(st, version))
+        .await
+        .is_ok_and(|bytes| assets_index_matches(&bytes, version))
+}
+
+async fn missing_assets_index_bytes(
     st: &State,
     version: &GameVersionInfo,
     force: bool,
 ) -> u64 {
-    let path = st
-        .directories
-        .assets_index_dir()
-        .join(format!("{}.json", &version.asset_index.id));
-
-    if should_download(path.exists(), force) {
+    if should_download(assets_index_is_current(st, version).await, force) {
         version.asset_index.size as u64
     } else {
         0
@@ -448,7 +471,7 @@ fn missing_library_bytes(
     Ok(total)
 }
 
-fn missing_initial_minecraft_bytes(
+async fn missing_initial_minecraft_bytes(
     st: &State,
     version: &GameVersionInfo,
     java_arch: &str,
@@ -456,7 +479,7 @@ fn missing_initial_minecraft_bytes(
     minecraft_updated: bool,
 ) -> crate::Result<u64> {
     Ok(missing_client_bytes(st, version, force)?
-        + missing_assets_index_bytes(st, version, force)
+        + missing_assets_index_bytes(st, version, force).await
         + missing_log_config_bytes(st, version, force)
         + missing_library_bytes(
             st,
@@ -490,7 +513,8 @@ pub async fn download_minecraft(
                     java_arch,
                     force,
                     minecraft_updated,
-                )?,
+                )
+                .await?,
             )
             .await?,
         )
@@ -690,21 +714,24 @@ pub async fn download_assets_index(
     progress: Option<MinecraftDownloadProgress>,
 ) -> crate::Result<AssetsIndex> {
     tracing::debug!("Loading assets index");
-    let path = st
-        .directories
-        .assets_index_dir()
-        .join(format!("{}.json", &version.asset_index.id));
+    let path = assets_index_path(st, version);
 
-    let res = if path.exists() && !force {
-        io::read(path)
-            .err_into::<crate::Error>()
-            .await
-            .and_then(|ref it| Ok(serde_json::from_slice(it)?))
+    let cached = if force {
+        None
     } else {
-        let index = fetch_minecraft_file(
+        io::read(&path)
+            .await
+            .ok()
+            .filter(|bytes| assets_index_matches(bytes, version))
+    };
+
+    let res = if let Some(bytes) = cached {
+        serde_json::from_slice(&bytes).map_err(Into::into)
+    } else {
+        let index_bytes = fetch_minecraft_file(
             st,
             &version.asset_index.url,
-            None,
+            Some(&version.asset_index.sha1.to_string()),
             Some(version.asset_index.size as u64),
             progress,
             InstallErrorContext::new("download Minecraft assets index")
@@ -714,10 +741,10 @@ pub async fn download_assets_index(
                 .build(),
         )
         .await?;
-        let index = serde_json::from_slice(&index)?;
-        write(&path, &serde_json::to_vec(&index)?, &st.io_semaphore).await?;
+        let parsed: AssetsIndex = serde_json::from_slice(&index_bytes)?;
+        write(&path, &index_bytes, &st.io_semaphore).await?;
         tracing::info!("Fetched assets index");
-        Ok(index)
+        Ok::<AssetsIndex, crate::Error>(parsed)
     }?;
 
     if let Some(loading_bar) = loading_bar {

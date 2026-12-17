@@ -172,8 +172,6 @@ import type { Labrinth } from '@modrinth/api-client'
 import {
 	ClockIcon,
 	DownloadIcon,
-	ExternalIcon,
-	FolderOpenIcon,
 	LockIcon,
 	MoreVerticalIcon,
 	PackageIcon,
@@ -203,15 +201,12 @@ import {
 } from '@modrinth/ui'
 import { computed } from 'vue'
 
+import { useInstanceMenu } from '@/features/instances/use-instance-menu'
 import type { GameInstance } from '@/helpers/types'
 
 import InstanceHeaderServerMetadata from './instance-page-header-server-metadata.vue'
 
 const messages = defineMessages({
-	createShortcut: {
-		id: 'instance.action.create-shortcut',
-		defaultMessage: 'Create shortcut',
-	},
 	exportModpack: {
 		id: 'instance.action.export-modpack',
 		defaultMessage: 'Export modpack',
@@ -235,10 +230,6 @@ const messages = defineMessages({
 	lastPlayed: {
 		id: 'instance.last-played',
 		defaultMessage: 'Last played',
-	},
-	openFolder: {
-		id: 'instance.action.open-folder',
-		defaultMessage: 'Open folder',
 	},
 	repair: {
 		id: 'instance.action.repair',
@@ -306,7 +297,6 @@ const emit = defineEmits<{
 	settings: []
 	openFolder: []
 	export: []
-	createShortcut: []
 	report: [event?: MouseEvent]
 }>()
 
@@ -319,6 +309,7 @@ const installingStages = [
 ]
 
 const { formatMessage } = useVIntl()
+const { getDuplicateOption, getCreateShortcutOption, getOpenFolderOption } = useInstanceMenu()
 
 const isInstalling = computed(() => installingStages.includes(props.instance.install_stage))
 const loaderDisplayName = computed(() => formatLoaderLabel(props.instance.loader) as ServerLoader)
@@ -360,30 +351,20 @@ const serverPlayOptions = computed<ButtonMenuOption[]>(() => [
 ])
 const moreActions = computed<ButtonMenuOption[]>(() => {
 	const actions: ButtonMenuOption[] = [
-		{
-			id: 'open-folder',
-			label: formatMessage(messages.openFolder),
-			icon: FolderOpenIcon,
-			action: () => emit('openFolder'),
-		},
+		getOpenFolderOption(props.instance.id, () => emit('openFolder')),
+		getDuplicateOption(props.instance),
 	]
 
 	if (!props.instance.quarantined) {
-		actions.push(
-			{
-				id: 'export-mrpack',
-				label: formatMessage(messages.exportModpack),
-				icon: PackageIcon,
-				action: () => emit('export'),
-			},
-			{
-				id: 'create-shortcut',
-				label: formatMessage(messages.createShortcut),
-				icon: ExternalIcon,
-				action: () => emit('createShortcut'),
-			},
-		)
+		actions.push({
+			id: 'export-mrpack',
+			label: formatMessage(messages.exportModpack),
+			icon: PackageIcon,
+			action: () => emit('export'),
+		})
 	}
+
+	actions.push(getCreateShortcutOption(props.instance))
 
 	if (props.instance.shared_instance?.role === 'member') {
 		actions.push(

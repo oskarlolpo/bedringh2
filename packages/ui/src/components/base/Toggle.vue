@@ -19,8 +19,8 @@
 				small ? 'w-3 h-3' : 'w-4 h-4',
 				modelValue
 					? small
-						? 'translate-x-[20px] bg-black/90'
-						: 'translate-x-[24px] bg-black/90'
+						? 'translate-x-[20px] bg-brand-inverted'
+						: 'translate-x-[24px] bg-brand-inverted'
 					: 'bg-secondary',
 				disabled
 					? ''

@@ -24,6 +24,7 @@ import { useRouter } from 'vue-router'
 
 import IconEditorModal from '@/components/ui/instance_settings/icon-editor-modal/index.vue'
 import ConfirmDeleteInstanceModal from '@/components/ui/modal/ConfirmDeleteInstanceModal.vue'
+import { injectDuplicateInstanceModal } from '@/features/instances/duplicate-instance-context'
 import { trackEvent } from '@/helpers/analytics'
 import { install_duplicate_instance } from '@/helpers/install'
 import { edit, edit_icon, getInstanceIconUrl, remove } from '@/helpers/instance'
@@ -35,6 +36,7 @@ const { handleError } = injectNotificationManager()
 const { formatMessage } = useVIntl()
 const router = useRouter()
 const queryClient = useQueryClient()
+const openDuplicateModal = injectDuplicateInstanceModal()
 
 const deleteConfirmModal = ref()
 const iconEditorModal = ref<InstanceType<typeof IconEditorModal> | null>(null)
@@ -63,7 +65,11 @@ watch(
 )
 
 async function duplicateInstance() {
-	await install_duplicate_instance(instance.value.id).catch(handleError)
+	if (openDuplicateModal) {
+		openDuplicateModal(instance.value)
+	} else {
+		await install_duplicate_instance(instance.value.id).catch(handleError)
+	}
 	trackEvent('InstanceDuplicate', {
 		loader: instance.value.loader,
 		game_version: instance.value.game_version,
@@ -226,7 +232,7 @@ const messages = defineMessages({
 	},
 	duplicateInstance: {
 		id: 'instance.settings.tabs.general.duplicate-instance',
-		defaultMessage: 'Duplicate instance',
+		defaultMessage: 'Duplicate',
 	},
 	duplicateInstanceDescription: {
 		id: 'instance.settings.tabs.general.duplicate-instance.description',

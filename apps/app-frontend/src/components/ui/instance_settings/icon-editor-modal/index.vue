@@ -228,9 +228,13 @@ async function loadRecents() {
 	}
 }
 
+function applyConfig(config?: InstanceIconConfig | null) {
+	selectedBackground.value = backgroundOption(config?.background)?.id ?? DEFAULT_BACKGROUND_ID
+	selectedSymbol.value = symbolOption(config?.symbol ?? '')?.id ?? DEFAULT_SYMBOL_ID
+}
+
 function show() {
-	selectedBackground.value = backgroundOption(props.config?.background)?.id ?? DEFAULT_BACKGROUND_ID
-	selectedSymbol.value = symbolOption(props.config?.symbol ?? '')?.id ?? DEFAULT_SYMBOL_ID
+	applyConfig(props.config)
 	modal.value?.show()
 	void loadRecents()
 	nextTick(updateBackgroundScrollShadows)
@@ -283,6 +287,29 @@ async function randomizeAndSave() {
 	}
 }
 
+async function randomizeBackgroundAndSave(fromConfig?: InstanceIconConfig | null) {
+	try {
+		const config = fromConfig ?? props.config
+		if (!config || !symbolOption(config.symbol)) return null
+
+		applyConfig(config)
+
+		const alternatives = backgroundOptions.filter((option) => option.id !== selectedBackground.value)
+		if (alternatives.length === 0) return null
+
+		selectedBackground.value = alternatives[Math.floor(Math.random() * alternatives.length)].id
+		const nextConfig = selectedConfig.value
+		const iconPath = await cache_generated_icon(
+			nextConfig,
+			await loadSymbolBytes(selectedSymbolOption.value.asset),
+		)
+		return { iconPath, config: nextConfig }
+	} catch (error) {
+		handleError(toError(error))
+		return null
+	}
+}
+
 async function applyGeneratedIcon(instanceId: string, config: InstanceIconConfig) {
 	try {
 		const symbol = symbolOption(config.symbol)
@@ -296,7 +323,14 @@ async function applyGeneratedIcon(instanceId: string, config: InstanceIconConfig
 	}
 }
 
-defineExpose({ show, hide, randomize: randomizeAndSave, randomizeAndSave, applyGeneratedIcon })
+defineExpose({
+	show,
+	hide,
+	randomize: randomizeAndSave,
+	randomizeAndSave,
+	randomizeBackgroundAndSave,
+	applyGeneratedIcon,
+})
 
 const messages = defineMessages({
 	title: {

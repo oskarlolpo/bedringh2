@@ -1,9 +1,37 @@
 import { AbstractModule } from '../../../core/abstract-module'
 import type { Labrinth } from '../types'
 
+const HOME_PAGE_CAROUSEL_COUNT = 40
+const HOME_PAGE_NOTIF_COUNT = 3
+
 export class LabrinthStateModule extends AbstractModule {
 	public getModuleID(): string {
 		return 'labrinth_state'
+	}
+
+	private async fetchHomePageNotifVersions(
+		projects: Labrinth.Projects.v2.Project[],
+	): Promise<Labrinth.Versions.v2.Version[]> {
+		const versionIds = (Array.isArray(projects) ? projects : [])
+			.slice(0, HOME_PAGE_CAROUSEL_COUNT)
+			.filter((project) => project.versions?.length > 0)
+			.sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))
+			.slice(0, HOME_PAGE_NOTIF_COUNT)
+			.map((project) => project.versions[project.versions.length - 1])
+
+		if (versionIds.length === 0) {
+			return []
+		}
+
+		const versions = await this.client.labrinth.versions_v2.getVersions(versionIds, {
+			include_changelog: false,
+		})
+		const versionsById = new Map(versions.map((version) => [version.id, version]))
+
+		return versionIds.flatMap((id) => {
+			const version = versionsById.get(id)
+			return version ? [version] : []
+		})
 	}
 
 	/**
@@ -36,7 +64,6 @@ export class LabrinthStateModule extends AbstractModule {
 			reportTypes,
 			homePageProjects,
 			homePageSearch,
-			homePageNotifs,
 			products,
 			muralBankDetails,
 			iso3166Data,
@@ -90,15 +117,7 @@ export class LabrinthStateModule extends AbstractModule {
 					api: 'labrinth',
 					version: 2,
 					method: 'GET',
-					params: { limit: '3', query: 'leave', index: 'relevance' },
-				})
-				.catch((err) => handleError(err, {} as Labrinth.Search.v2.SearchResults, '/v2/search')),
-			this.client
-				.request<Labrinth.Search.v2.SearchResults>('/search', {
-					api: 'labrinth',
-					version: 2,
-					method: 'GET',
-					params: { limit: '3', query: '', index: 'updated' },
+					params: { limit: '3', query: 'create', index: 'relevance' },
 				})
 				.catch((err) => handleError(err, {} as Labrinth.Search.v2.SearchResults, '/v2/search')),
 
@@ -138,6 +157,10 @@ export class LabrinthStateModule extends AbstractModule {
 				.catch((err) => handleError(err, null, '/_internal/globals')),
 		])
 
+		const homePageNotifs = await this.fetchHomePageNotifVersions(homePageProjects).catch((err) =>
+			handleError(err, [] as Labrinth.Versions.v2.Version[], '/v2/versions'),
+		)
+
 		const tremendousIdMap = Object.fromEntries(
 			(payoutMethods as Labrinth.State.PayoutMethodInfo[])
 				.filter((m) => m.type === 'tremendous')
@@ -152,7 +175,6 @@ export class LabrinthStateModule extends AbstractModule {
 			reportTypes,
 			homePageProjects,
 			homePageSearch,
-			homePageNotifs,
 			products,
 			// Always emit a value: `undefined` is dropped by JSON.stringify, and consumers
 			// import these keys by name from the generated state.

@@ -2564,6 +2564,9 @@
   "app.settings.game-options.setting.hostile-volume.label": {
     "message": "Vijandige wezens"
   },
+  "app.settings.game-options.setting.improved-fog.label": {
+    "message": "Verbeterde mist"
+  },
   "app.settings.game-options.setting.improved-transparency.label": {
     "message": "Verbeterde transparantie"
   },
@@ -2737,6 +2740,9 @@
   },
   "app.settings.game-options.setting.key-quick-actions.label": {
     "message": "Snelle acties"
+  },
+  "app.settings.game-options.setting.key-repeat-recipe-or-trade.label": {
+    "message": "Herhaal recept/handel"
   },
   "app.settings.game-options.setting.key-right.label": {
     "message": "Zijwaarts naar rechts"
@@ -3013,6 +3019,12 @@
   },
   "app.settings.privacy.discord-rich-presence.title": {
     "message": "Discord Rich Presence"
+  },
+  "app.settings.privacy.telemetry.description": {
+    "message": "Modrinth verzamelt analytics en gebruiksgegevens, zoals welke functies worden gebruikt, om ons te helpen de app te verbeteren. Deze gegevens zijn niet gekoppeld aan je naam, e-mail of Modrinth account. Door deze optie uit te schakelen meldt u zich uit en zullen uw gegevens niet langer worden verzameld."
+  },
+  "app.settings.privacy.telemetry.enable.title": {
+    "message": "Schakel telemetrie in"
   },
   "app.settings.privacy.telemetry.title": {
     "message": "Telemetrie"

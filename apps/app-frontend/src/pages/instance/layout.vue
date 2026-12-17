@@ -50,7 +50,6 @@
 				@settings="() => settingsModal?.show()"
 				@open-folder="() => instance && showInstanceInFolder(instance.id)"
 				@export="() => !instance?.quarantined && exportModal?.show()"
-				@create-shortcut="() => createShortcut()"
 				@report="reportSharedInstance"
 			/>
 		</div>
@@ -88,11 +87,9 @@
 <script setup lang="ts">
 import {
 	BoxesIcon,
-	ClipboardCopyIcon,
 	CloudIcon,
 	DownloadIcon,
 	EditIcon,
-	FolderOpenIcon,
 	GlobeIcon,
 	ImagesIcon,
 	PlayIcon,
@@ -132,6 +129,7 @@ import { useAppEvent } from '@/composables/use-app-event'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import { handleSevereError } from '@/composables/use-error.js'
 import { useInstanceConsole } from '@/composables/useInstanceConsole'
+import { useInstanceMenu } from '@/features/instances/use-instance-menu'
 import { trackEvent } from '@/helpers/analytics'
 import { toError } from '@/helpers/errors'
 import {
@@ -143,7 +141,6 @@ import {
 	type SharedInstanceUnavailableReason,
 } from '@/helpers/install'
 import {
-	get_full_path,
 	getInstanceIconUrl,
 	kill,
 	refresh_content_updates,
@@ -152,7 +149,7 @@ import {
 } from '@/helpers/instance'
 import { useSharedInstanceErrors } from '@/helpers/shared-instance-errors'
 import type { GameInstance } from '@/helpers/types'
-import { createInstanceShortcut, showInstanceInFolder } from '@/helpers/utils.js'
+import { showInstanceInFolder } from '@/helpers/utils.js'
 import type { ServerStatus } from '@/helpers/worlds'
 import { useRootBreadcrumb } from '@/providers/breadcrumbs'
 import { provideInstanceBackup } from '@/providers/instance-backup'
@@ -173,19 +170,18 @@ import { createSharedInstanceContext, provideSharedInstance } from './shared-ins
 
 dayjs.extend(relativeTime)
 
-const { addNotification, handleError } = injectNotificationManager()
+const { handleError } = injectNotificationManager()
 const { playServerProject } = injectServerInstall()
 const queryClient = useQueryClient()
 const route = useRoute()
 const { formatMessage } = useVIntl()
+const { getOpenFolderOption } = useInstanceMenu()
 
 const messages = defineMessages({
 	play: { id: 'app.instance.action.play', defaultMessage: 'Play' },
 	stop: { id: 'app.instance.action.stop', defaultMessage: 'Stop' },
 	addContent: { id: 'app.instance.action.add-content', defaultMessage: 'Add content' },
 	edit: { id: 'app.instance.action.edit', defaultMessage: 'Edit' },
-	copyPath: { id: 'app.instance.action.copy-path', defaultMessage: 'Copy path' },
-	openFolder: { id: 'app.instance.action.open-folder', defaultMessage: 'Open folder' },
 	instanceActionsLabel: {
 		id: 'app.instance.actions.label',
 		defaultMessage: 'Instance actions',
@@ -196,14 +192,6 @@ const messages = defineMessages({
 	worldsTab: { id: 'app.instance.tab.worlds', defaultMessage: 'Worlds' },
 	logsTab: { id: 'app.instance.tab.logs', defaultMessage: 'Logs' },
 	shareTab: { id: 'app.instance.tab.share', defaultMessage: 'Share' },
-	shortcutCreated: {
-		id: 'app.instance.shortcut.created',
-		defaultMessage: 'Shortcut created',
-	},
-	shortcutCreationError: {
-		id: 'app.instance.shortcut.creation-error',
-		defaultMessage: 'Error creating shortcut',
-	},
 })
 
 const router = useRouter()
@@ -696,6 +684,18 @@ function openSettings(tab?: number) {
 	settingsModal.value?.show(tab)
 }
 
+watch(
+	[instance, () => route.query.settings],
+	([currentInstance, settings]) => {
+		if (!currentInstance || settings !== 'true' || !route.path.startsWith('/instance/')) return
+		settingsModal.value?.show()
+		const query = { ...route.query }
+		delete query.settings
+		void router.replace({ path: route.path, query, hash: route.hash })
+	},
+	{ flush: 'post' },
+)
+
 async function browseContent(projectType?: string) {
 	const currentInstance = instance.value
 	if (!currentInstance || currentInstance.quarantined) return
@@ -748,25 +748,6 @@ const repairInstance = async () => {
 	}
 }
 
-const createShortcut = async () => {
-	if (!instance.value || instance.value.quarantined) return
-	try {
-		const shortcutPath = await createInstanceShortcut(instance.value.name, instance.value.id)
-		if (!shortcutPath) return
-
-		addNotification({
-			type: 'success',
-			title: formatMessage(messages.shortcutCreated),
-		})
-	} catch (error: unknown) {
-		addNotification({
-			type: 'error',
-			title: formatMessage(messages.shortcutCreationError),
-			text: `${error}`,
-		})
-	}
-}
-
 async function reportSharedInstance(event?: MouseEvent, closeUpdateModal = false) {
 	const reportInstance = instance.value
 	const sharedInstance = reportInstance?.shared_instance
@@ -810,9 +791,11 @@ async function deleteSelectedInstance() {
 }
 
 const handleRightClick = (event: MouseEvent) => {
-	const canAddContent = !instance.value?.quarantined
+	const currentInstance = instance.value
+	if (!currentInstance) return
+	const canAddContent = !currentInstance.quarantined
 
-	options.value?.open(event, [
+	options.value?.open(event, () => [
 		{
 			id: 'stop',
 			label: formatMessage(messages.stop),
@@ -836,9 +819,9 @@ const handleRightClick = (event: MouseEvent) => {
 			shown: canAddContent,
 			action: () =>
 				void browseContent(
-					instance.value?.loader?.toLowerCase() === 'bedrock'
+					currentInstance.loader?.toLowerCase() === 'bedrock'
 						? 'addon'
-						: instance.value?.loader === 'vanilla'
+						: currentInstance.loader === 'vanilla'
 							? 'datapack'
 							: 'mod',
 				),
@@ -850,27 +833,8 @@ const handleRightClick = (event: MouseEvent) => {
 			icon: EditIcon,
 			action: openSettings,
 		},
-		{
-			id: 'open_folder',
-			label: formatMessage(messages.openFolder),
-			icon: FolderOpenIcon,
-			action: () => {
-				if (instance.value) void showInstanceInFolder(instance.value.id)
-			},
-		},
-		{
-			id: 'copy_path',
-			label: formatMessage(messages.copyPath),
-			icon: ClipboardCopyIcon,
-			action: () => void copyInstancePath(),
-		},
+		getOpenFolderOption(currentInstance.id, () => showInstanceInFolder(currentInstance.id)),
 	])
-}
-
-const copyInstancePath = async () => {
-	if (!instance.value) return
-	const fullPath = await get_full_path(instance.value.id)
-	await navigator.clipboard.writeText(fullPath)
 }
 
 provideInstancePage({

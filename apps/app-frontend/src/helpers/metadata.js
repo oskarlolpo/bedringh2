@@ -25,8 +25,8 @@ export async function get_loader_versions(loader) {
 			? versions
 			: [
 					{
-						id: 'v0.2.97.1',
-						label: '0.2.97.1 (Offline)',
+						id: 'nightly-2026-11-22-f1bb66f',
+						label: 'Nightly 2026-11-22 · f1bb66f (Mirror / Native SDK)',
 						game_version: '26.3',
 						stable: true,
 					},

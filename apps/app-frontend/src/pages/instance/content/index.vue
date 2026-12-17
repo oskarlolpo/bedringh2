@@ -1,6 +1,46 @@
 <template>
 	<ReadyTransition :pending="loading">
-		<ContentPageLayout>
+		<div class="flex flex-col gap-2">
+			<div
+				v-if="
+					instance?.loader?.toLowerCase() === 'horizon' &&
+					horizonNativeStatus &&
+					horizonNativeStatus.state !== 'none'
+				"
+				class="flex items-center justify-end gap-3"
+			>
+				<span class="flex items-center gap-1.5 text-xs font-medium text-secondary">
+					<span
+						class="h-2 w-2 rounded-full"
+						:class="horizonNativeStatus.state === 'up_to_date' ? 'bg-green' : 'bg-orange'"
+					/>
+					{{
+						horizonNativeStatus.state === 'up_to_date'
+							? 'Нативные моды собраны'
+							: 'Нативные моды не собраны'
+					}}
+				</span>
+				<ButtonStyled
+					:color="horizonNativeStatus.state === 'up_to_date' ? 'standard' : 'brand'"
+					:type="horizonNativeStatus.state === 'up_to_date' ? 'transparent' : 'standard'"
+					size="small"
+				>
+					<button
+						type="button"
+						:disabled="buildingHorizonNative"
+						@click="buildHorizonNativeMods"
+					>
+						{{
+							buildingHorizonNative
+								? 'Сборка...'
+								: horizonNativeStatus.state === 'up_to_date'
+									? 'Пересобрать'
+									: 'Собрать моды'
+						}}
+					</button>
+				</ButtonStyled>
+			</div>
+			<ContentPageLayout>
 			<template #modals>
 				<UnknownFileWarningModal
 					ref="unknownFileWarningModal"
@@ -84,6 +124,7 @@
 				/>
 			</template>
 		</ContentPageLayout>
+		</div>
 	</ReadyTransition>
 </template>
 
@@ -92,6 +133,7 @@ import type { Labrinth } from '@modrinth/api-client'
 import { ClipboardCopyIcon, FolderOpenIcon, LockIcon, LockOpenIcon } from '@modrinth/assets'
 import {
 	type BulkOperationStatus,
+	ButtonStyled,
 	type ButtonMenuOption,
 	commonMessages,
 	ConfirmDisableModal,
@@ -818,7 +860,8 @@ async function toggleDisableMod(
 	try {
 		if (
 			instance.value.loader?.toLowerCase() === 'horizon' &&
-			mod.file_path.startsWith('horizon-mods/')
+			(mod.file_path.startsWith('horizon-mods/') ||
+				mod.file_path.startsWith('horizon-native-mods/'))
 		) {
 			const modId = mod.project?.id || mod.file_name.replace(/\.hmod$/, '')
 			const nextEnabled = desiredEnabled ?? !mod.enabled
@@ -828,6 +871,7 @@ async function toggleDisableMod(
 				enabled: nextEnabled,
 			})
 			mod.enabled = nextEnabled
+			await refreshHorizonNativeStatus()
 			return
 		}
 
@@ -878,7 +922,8 @@ async function removeMod(mod: ContentItem) {
 		const removedPath = mod.file_path
 		if (
 			instance.value.loader?.toLowerCase() === 'horizon' &&
-			removedPath.startsWith('horizon-mods/')
+			(removedPath.startsWith('horizon-mods/') ||
+				removedPath.startsWith('horizon-native-mods/'))
 		) {
 			const modId = mod.project?.id || mod.file_name.replace(/\.hmod$/, '')
 			await invoke('plugin:bedrock|horizon_delete_mod', {
@@ -886,6 +931,7 @@ async function removeMod(mod: ContentItem) {
 				modId,
 			})
 			projects.value = projects.value.filter((x) => removedPath !== x.file_path)
+			await refreshHorizonNativeStatus()
 			return
 		}
 
@@ -1664,6 +1710,63 @@ async function initProjects(cacheBehaviour?: CacheBehaviour, staleTime = 0) {
 		if (mapped.length > 0) {
 			projects.value = [...mapped, ...projects.value]
 		}
+		await refreshHorizonNativeStatus()
+	}
+}
+
+interface HorizonNativeStatus {
+	state: 'none' | 'not_built' | 'outdated' | 'up_to_date'
+	enabled: Array<{ id: string; version: string }>
+	left_out?: string[]
+	tag: string | null
+	client_exe: string | null
+	compiler_installed: boolean
+}
+
+const horizonNativeStatus = ref<HorizonNativeStatus | null>(null)
+const buildingHorizonNative = ref(false)
+
+async function refreshHorizonNativeStatus() {
+	if (!instance.value || instance.value.loader?.toLowerCase() !== 'horizon') {
+		horizonNativeStatus.value = null
+		return
+	}
+	try {
+		horizonNativeStatus.value = await invoke<HorizonNativeStatus>(
+			'plugin:bedrock|horizon_native_status',
+			{ instancePath: instance.value.path },
+		)
+	} catch {
+		horizonNativeStatus.value = null
+	}
+}
+
+async function buildHorizonNativeMods() {
+	if (!instance.value || buildingHorizonNative.value) return
+	buildingHorizonNative.value = true
+	try {
+		horizonNativeStatus.value = await invoke<HorizonNativeStatus>(
+			'plugin:bedrock|horizon_build_native_mods',
+			{
+				instanceId: instance.value.id,
+				instancePath: instance.value.path,
+			},
+		)
+		const skipped = horizonNativeStatus.value.left_out ?? []
+		const builtCount = Math.max(0, horizonNativeStatus.value.enabled.length - skipped.length)
+		addNotification({
+			title: 'Нативные моды собраны',
+			text:
+				skipped.length > 0
+					? `Скомпилировано: ${builtCount}. Пропущены несовместимые с версией Horizon: ${skipped.join(', ')}`
+					: `Скомпилировано модов: ${builtCount}`,
+			type: skipped.length > 0 ? 'warning' : 'success',
+		})
+	} catch (err) {
+		handleError(err as Error)
+		await refreshHorizonNativeStatus()
+	} finally {
+		buildingHorizonNative.value = false
 	}
 }
 

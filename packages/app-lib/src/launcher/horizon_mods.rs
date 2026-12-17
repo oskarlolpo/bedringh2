@@ -321,6 +321,7 @@ pub struct HorizonInstalledMod {
     pub folder: String,
     pub file_name: String,
     pub enabled: boolean_alias::BoolType,
+    pub has_native_code: bool,
     pub size: u64,
 }
 
@@ -577,12 +578,69 @@ fn write_mods_txt_entry(path: &Path, mod_id: &str, enabled: bool) -> std::io::Re
     std::fs::write(path, lines.join("\n") + "\n")
 }
 
-async fn resolve_instance_dir(instance_id_or_path: &str) -> Result<PathBuf> {
+pub async fn resolve_instance_dir(instance_id_or_path: &str) -> Result<PathBuf> {
     let candidate = PathBuf::from(instance_id_or_path);
     if candidate.is_absolute() && candidate.exists() {
         return Ok(candidate);
     }
     crate::api::instance::get_full_path_by_path(instance_id_or_path).await
+}
+
+fn detect_native_code_bytes(bytes: &[u8]) -> bool {
+    use std::io::{Cursor, Read};
+    let Ok(mut archive) = zip::ZipArchive::new(Cursor::new(bytes)) else {
+        return false;
+    };
+    for i in 0..archive.len() {
+        let Ok(mut entry) = archive.by_index(i) else {
+            continue;
+        };
+        if entry.name() == "horizon-mod.toml" {
+            let mut text = String::new();
+            if entry.read_to_string(&mut text).is_ok() {
+                return text.lines().any(|l| {
+                    let t = l.trim();
+                    t == "[native]" || t.starts_with("[native.")
+                });
+            }
+            return false;
+        }
+    }
+    false
+}
+
+fn detect_wasm_mod_bytes(bytes: &[u8]) -> bool {
+    use std::io::{Cursor, Read};
+    let Ok(mut archive) = zip::ZipArchive::new(Cursor::new(bytes)) else {
+        return false;
+    };
+    for i in 0..archive.len() {
+        let Ok(mut entry) = archive.by_index(i) else {
+            continue;
+        };
+        if entry.name() == "mod.wasm" {
+            return true;
+        }
+        if entry.name() == "horizon-mod.toml" {
+            let mut text = String::new();
+            if entry.read_to_string(&mut text).is_ok()
+                && text.lines().any(|l| {
+                    let t = l.trim();
+                    t == "[wasm]" || t.starts_with("[wasm.")
+                })
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn detect_native_code_file(path: &Path) -> bool {
+    let Ok(bytes) = std::fs::read(path) else {
+        return false;
+    };
+    detect_native_code_bytes(&bytes)
 }
 
 pub async fn list_installed_mods(instance_path: &str) -> Result<Vec<HorizonInstalledMod>> {
@@ -630,6 +688,7 @@ pub async fn list_installed_mods(instance_path: &str) -> Result<Vec<HorizonInsta
                 .unwrap_or_else(|| format!("{}{}.png", REMOTE_ICON_BASE, id));
             let size = entry.metadata().await.map(|m| m.len()).unwrap_or(0);
             let enabled = *switches.get(&id).unwrap_or(&true);
+            let has_native_code = detect_native_code_file(&path);
             out.push(HorizonInstalledMod {
                 id,
                 name: display_name,
@@ -639,6 +698,7 @@ pub async fn list_installed_mods(instance_path: &str) -> Result<Vec<HorizonInsta
                 folder: folder_name.to_string(),
                 file_name,
                 enabled,
+                has_native_code,
                 size,
             });
         }
@@ -727,14 +787,16 @@ pub async fn install_mod(
         }
     }
 
-    let final_bytes = sanitize_hmod_manifest(&bytes).unwrap_or(bytes);
+    let has_native_code = detect_native_code_bytes(&bytes);
+    let is_wasm_mod = detect_wasm_mod_bytes(&bytes);
+    let final_bytes = if has_native_code || is_wasm_mod {
+        bytes
+    } else {
+        sanitize_hmod_manifest(&bytes).unwrap_or(bytes)
+    };
 
     let dir = resolve_instance_dir(instance_path).await?;
-    let folder_name = if project.kind == "native-mod" {
-        "horizon-native-mods"
-    } else {
-        "horizon-mods"
-    };
+    let folder_name = "horizon-mods";
     let mods_dir = dir.join(folder_name);
     fs::create_dir_all(&mods_dir).await?;
 
@@ -758,6 +820,7 @@ pub async fn install_mod(
         folder: folder_name.to_string(),
         file_name,
         enabled: true,
+        has_native_code,
         size: final_bytes.len() as u64,
     })
 }

@@ -165,21 +165,21 @@ const messages = defineMessages({
 				type="critical"
 				:header="formatMessage(messages.missingEnvTitle)"
 				:body="formatMessage(messages.missingEnvDescription)"
-				class="mb-3"
+				class="mb-3 shadow-none"
 			/>
 			<Admonition
 				v-else-if="(projectV3?.environment?.length ?? 0) > 1"
 				type="info"
 				:header="formatMessage(messages.multipleEnvironmentsTitle)"
 				:body="formatMessage(messages.multipleEnvironmentsDescription)"
-				class="mb-3"
+				class="mb-3 shadow-none"
 			/>
 			<Admonition
 				v-else-if="needsToVerify"
 				type="warning"
 				:header="formatMessage(messages.reviewOptionsTitle)"
 				:body="formatMessage(messages.reviewOptionsDescription)"
-				class="mb-3"
+				class="mb-3 shadow-none"
 			/>
 			<EnvironmentSelector
 				v-model="current.environment"

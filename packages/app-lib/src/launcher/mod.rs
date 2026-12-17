@@ -37,6 +37,7 @@ mod sandbox;
 pub mod bedrock;
 pub mod horizon;
 pub mod horizon_mods;
+pub mod horizon_native;
 pub mod download;
 pub mod hooks;
 pub mod inject;
@@ -1251,20 +1252,34 @@ pub async fn launch_minecraft(
     let java_version =
         crate::api::jre::check_jre(java_version.path.clone().into()).await?;
 
-    if let Some(path) = download::missing_or_invalid_runtime_file(
+    let missing_path = download::missing_or_invalid_runtime_file(
         &state,
         &version_info,
         &java_version.architecture,
         minecraft_updated,
     )
-    .await?
-    {
+    .await?;
+    let stale_assets_index = missing_path.is_none()
+        && !download::assets_index_is_current(&state, &version_info).await;
+    if missing_path.is_some() || stale_assets_index {
         tracing::info!(
             instance_id = %instance.id,
-            path = %path.display(),
+            path = ?missing_path,
+            stale_assets_index,
             "Restoring missing or mismatched Minecraft runtime files before launch"
         );
-        install_minecraft_with_reporter(context, false, None).await?;
+        if let Err(error) =
+            install_minecraft_with_reporter(context, false, None).await
+        {
+            if missing_path.is_some() {
+                return Err(error);
+            }
+            tracing::warn!(
+                instance_id = %instance.id,
+                ?error,
+                "Could not refresh the assets index, launching with the cached copy"
+            );
+        }
     }
 
     let client_path = state

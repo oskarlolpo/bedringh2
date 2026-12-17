@@ -4,6 +4,7 @@ use theseus::launcher::horizon::HorizonVersion;
 use theseus::launcher::horizon_mods::{
     HorizonInstalledMod, HorizonModDetails, HorizonModSearchResponse,
 };
+use theseus::launcher::horizon_native::HorizonNativeStatus;
 
 pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("bedrock")
@@ -16,6 +17,8 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             horizon_install_mod,
             horizon_toggle_mod,
             horizon_delete_mod,
+            horizon_native_status,
+            horizon_build_native_mods,
         ])
         .build()
 }
@@ -80,4 +83,23 @@ pub async fn horizon_toggle_mod(
 #[tauri::command]
 pub async fn horizon_delete_mod(instance_path: String, mod_id: String) -> Result<()> {
     Ok(theseus::launcher::horizon_mods::delete_mod(&instance_path, &mod_id).await?)
+}
+
+#[tauri::command]
+pub async fn horizon_native_status(instance_path: String) -> Result<HorizonNativeStatus> {
+    Ok(theseus::launcher::horizon_native::get_native_status_by_path(&instance_path).await?)
+}
+
+#[tauri::command]
+pub async fn horizon_build_native_mods(
+    instance_id: String,
+    instance_path: String,
+) -> Result<HorizonNativeStatus> {
+    Ok(
+        theseus::launcher::horizon_native::build_native_client_by_path(
+            &instance_id,
+            &instance_path,
+        )
+        .await?,
+    )
 }

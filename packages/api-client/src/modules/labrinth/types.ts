@@ -1769,6 +1769,10 @@ export namespace Labrinth {
 				hosting_access_privacy: InvitePrivacy
 			}
 
+			export type DismissalPreferences = {
+				discord_role_banner: boolean
+			}
+
 			export type UserPreferences = {
 				appearance: AppearancePreferences
 				behavior: BehaviorPreferences
@@ -1776,6 +1780,7 @@ export namespace Labrinth {
 				layouts: LayoutPreferences
 				sidebars: SidebarPreferences
 				social: SocialPreferences
+				dismissals: DismissalPreferences
 			}
 
 			export type PartialUserPreferences = {
@@ -1785,6 +1790,7 @@ export namespace Labrinth {
 				layouts?: Partial<LayoutPreferences>
 				sidebars?: Partial<SidebarPreferences>
 				social?: Partial<SocialPreferences>
+				dismissals?: Partial<DismissalPreferences>
 			}
 
 			export type Pride26CampaignDonation = {
@@ -2355,7 +2361,7 @@ export namespace Labrinth {
 
 			homePageProjects?: Projects.v2.Project[]
 			homePageSearch?: Search.v2.SearchResults
-			homePageNotifs?: Search.v2.SearchResults
+			homePageNotifs?: Versions.v2.Version[]
 			products?: Billing.Internal.Product[]
 
 			countries: ISO3166.Country[]

@@ -241,7 +241,9 @@ defineExpose({
 	seeInstance,
 	openFolder,
 	addContent,
-	instance: props.instance,
+	get instance() {
+		return props.instance
+	},
 	get playing() {
 		return playing.value
 	},
@@ -362,6 +364,7 @@ onMounted(() => {
 		<template #overlay="{ compact }">
 			<button
 				type="button"
+				tabindex="-1"
 				class="selection-button group/selection absolute z-[2] flex size-[50px] cursor-pointer items-start pt-4 justify-center border-0 bg-transparent p-0"
 				:class="compact ? '-right-1 -top-1' : 'right-2 top-1.5'"
 				:aria-label="formatMessage(selected ? messages.deselect : messages.select)"

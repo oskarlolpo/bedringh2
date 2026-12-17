@@ -45,7 +45,10 @@
 				v-if="allocationsError"
 				class="flex w-full flex-col items-center justify-center gap-4 p-4"
 			>
-				<div class="flex max-w-lg flex-col items-center rounded-3xl bg-bg-raised p-6 shadow-xl">
+				<div
+					class="flex max-w-lg flex-col items-center rounded-3xl bg-bg-raised p-6"
+					:class="isApp ? 'shadow-none' : 'shadow-xl'"
+				>
 					<div class="flex flex-col items-center text-center">
 						<div class="flex flex-col items-center gap-4">
 							<div class="grid place-content-center rounded-full bg-bg-orange p-4">

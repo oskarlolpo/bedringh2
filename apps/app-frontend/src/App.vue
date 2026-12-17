@@ -88,6 +88,8 @@ import FriendsList from '@/components/ui/friends/FriendsList.vue'
 import AddServerToInstanceModal from '@/components/ui/install_flow/AddServerToInstanceModal.vue'
 import UnknownPackWarningModal from '@/components/ui/install_flow/UnknownPackWarningModal.vue'
 import IconEditorModal from '@/components/ui/instance_settings/icon-editor-modal/index.vue'
+import DuplicateInstanceModal from '@/features/instances/duplicate-instance-modal.vue'
+import { openDuplicateInstanceModalKey } from '@/features/instances/duplicate-instance-context'
 import MinecraftAuthErrorModal from '@/components/ui/minecraft-auth-error-modal/MinecraftAuthErrorModal.vue'
 import MinecraftRequiredModal from '@/components/ui/minecraft-required-modal/MinecraftRequiredModal.vue'
 import AppSettingsModal from '@/features/settings/app-settings-modal/index.vue'
@@ -106,6 +108,7 @@ import SurveyPopup from '@/components/ui/SurveyPopup.vue'
 import WindowControls from '@/components/ui/WindowControls.vue'
 import { useCheckDisableMouseover } from '@/composables/macCssFix.js'
 import { useAppEvent } from '@/composables/use-app-event'
+import { useAppZoom } from '@/app/runtime/use-app-zoom'
 import { useViewportScrollRestore } from '@/app/runtime/use-viewport-scroll-restore'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import { useTheming } from '@/store/theme'
@@ -287,6 +290,7 @@ const hostingIntercom = useHostingIntercom({
 const notificationManager = new AppNotificationManager()
 provideNotificationManager(notificationManager)
 const { handleError, addNotification } = notificationManager
+useAppZoom(handleError)
 
 useAppEvent(
 	'warning',
@@ -762,6 +766,7 @@ async function setupApp() {
 		telemetry,
 		hide_nametag_skins_page,
 		advanced_rendering,
+		app_zoom,
 		toggle_sidebar,
 		sync_theme_across_devices,
 		sync_behavior_across_devices,
@@ -787,6 +792,7 @@ async function setupApp() {
 		i18n.global.locale.value = locale
 	}
 
+	appSettings.appZoom = app_zoom ?? 100
 	Object.assign(appSettings.featureFlags, feature_flags)
 	isMaximized.value = await getCurrentWindow().isMaximized()
 	isFullscreen.value = await getCurrentWindow().isFullscreen()
@@ -1090,8 +1096,10 @@ const updateToPlayModal = ref()
 
 const modrinthLoginModal = ref()
 const appSettingsModal = ref()
+const duplicateInstanceModal = ref()
 provide(appSettingsModalOpenProfileKey, () => appSettingsModal.value?.showProfile())
 provide(appSettingsModalOpenSyncedOptionsKey, () => appSettingsModal.value?.showSyncedOptions())
+provide(openDuplicateInstanceModalKey, (instance) => duplicateInstanceModal.value?.show(instance))
 
 watch(incompatibilityWarningModal, (modal) => {
 	if (modal) {
@@ -2462,6 +2470,7 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 		@saved="onCreationIconSaved"
 	/>
 	<UnknownPackWarningModal ref="unknownPackWarningModal" />
+	<DuplicateInstanceModal ref="duplicateInstanceModal" />
 </template>
 
 <style lang="scss" scoped>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
+import { useMagicKeys } from '@vueuse/core'
+import { computed, nextTick, onMounted, ref, shallowRef, useId, watch } from 'vue'
 
+import { isKeyboardContextMenuEvent } from '../../../utils/context-menu-event'
 import type { AnchoredTeleportAnchor } from '../../../utils/use-anchored-teleport'
 import { pointAnchor, useAnchoredTeleport } from '../../../utils/use-anchored-teleport'
 import {
@@ -15,6 +17,8 @@ import ButtonMenuItem from './button-menu/ButtonMenuItem.vue'
 import ButtonMenuPanel from './button-menu/ButtonMenuPanel.vue'
 import ButtonMenuSubmenu from './button-menu/ButtonMenuSubmenu.vue'
 import type { ButtonMenuAction, ButtonMenuLink, ButtonMenuOption } from './types'
+
+export type ContextMenuOptions = ButtonMenuOption[] | (() => ButtonMenuOption[])
 
 const props = defineProps<{
 	label: string
@@ -32,7 +36,14 @@ const panelElement = computed(() => panel.value?.element ?? null)
 const placement = ref('bottom-start' as const)
 const distance = ref(0)
 const menuId = `context-menu-${useId()}`
-const currentOptions = ref<ButtonMenuOption[]>([])
+const optionsFactory = shallowRef<(() => ButtonMenuOption[]) | null>(null)
+const returnFocusElement = shallowRef<HTMLElement | null>(null)
+const { shift } = useMagicKeys()
+
+const currentOptions = computed(() => {
+	void shift.value
+	return optionsFactory.value?.() ?? []
+})
 
 const options = computed(() => visibleOptions(currentOptions.value))
 const rows = computed(() => options.value.filter(isMenuRow))
@@ -44,34 +55,65 @@ const { isOpen, panelStyle, expandOrigin, open, close, updatePosition } = useAnc
 	distance,
 )
 
-const { focusedIndex, getItems, handleKeydown, reset } = useMenuKeyboard({
+const {
+	focusedIndex,
+	getItems,
+	focusItem,
+	handleKeydown: handleMenuKeydown,
+	reset,
+} = useMenuKeyboard({
 	panel: panelElement,
 	rows: () => rows.value,
-	onEscape: () => closeMenu(),
-	onTab: () => closeMenu(),
+	onEscape: () => closeMenu(true),
+	onTab: () => closeMenu(true),
 })
 
-async function openMenu(event: MouseEvent, menuOptions: ButtonMenuOption[]) {
-	currentOptions.value = menuOptions
+function rememberReturnFocus(ownerDocument: Document) {
+	const active = ownerDocument.activeElement
+	returnFocusElement.value =
+		active instanceof HTMLElement && active !== ownerDocument.body ? active : null
+}
+
+function handleKeydown(event: KeyboardEvent) {
+	if (event.key === 'Tab') event.preventDefault()
+	handleMenuKeydown(event)
+}
+
+async function openMenu(event: MouseEvent, menuOptions: ContextMenuOptions) {
+	const ownerDocument =
+		(event.target as Node | null)?.ownerDocument ?? event.view?.document ?? document
+	optionsFactory.value = typeof menuOptions === 'function' ? menuOptions : () => menuOptions
 	anchor.value = pointAnchor(event.clientX, event.clientY)
+	const focusFirstItem = isKeyboardContextMenuEvent(event)
 
 	if (isOpen.value) {
 		await nextTick()
 		updatePosition()
+		if (focusFirstItem) focusItem(0)
 		return
 	}
 
+	rememberReturnFocus(ownerDocument)
 	await open()
 	emit('open')
-	// focus the panel so keys work without highlighting a row
 	await nextTick()
-	panelElement.value?.focus()
-	window.getSelection()?.removeAllRanges()
+	if (focusFirstItem) {
+		focusItem(0)
+	} else {
+		// focus the panel so keys work without highlighting a row
+		panelElement.value?.focus()
+	}
+	ownerDocument.getSelection()?.removeAllRanges()
 }
 
-function closeMenu() {
+function closeMenu(restoreFocus = false) {
 	if (!isOpen.value) return
+	optionsFactory.value = null
 	reset()
+	const focusTarget = restoreFocus ? returnFocusElement.value : null
+	returnFocusElement.value = null
+	// Restore before unmounting the panel so the browser doesn't park focus elsewhere.
+	if (focusTarget?.isConnected) focusTarget.focus()
 	close()
 }
 
@@ -81,7 +123,10 @@ function handleSelect(option: ButtonMenuAction | ButtonMenuLink) {
 }
 
 watch(isOpen, (openState, previousOpenState) => {
-	if (!openState && previousOpenState) emit('close')
+	if (!openState && previousOpenState) {
+		returnFocusElement.value = null
+		emit('close')
+	}
 })
 
 const isClient = ref(false)

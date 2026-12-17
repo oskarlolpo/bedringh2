@@ -1,21 +1,6 @@
 import type { Labrinth } from '@modrinth/api-client'
-import {
-	ClipboardCopyIcon,
-	EditIcon,
-	EyeIcon,
-	FolderOpenIcon,
-	MinusIcon,
-	PaletteIcon,
-	PlayIcon,
-	PlusIcon,
-	StarIcon,
-	StopCircleIcon,
-	TrashIcon,
-	UploadIcon,
-} from '@modrinth/assets'
-import type { ButtonMenuLeafOption, ButtonMenuOption } from '@modrinth/ui'
+import type { ContextMenuOptions } from '@modrinth/ui'
 import { defineMessages, formatLoader, injectNotificationManager, useVIntl } from '@modrinth/ui'
-import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { useEventListener, useStorage } from '@vueuse/core'
 import dayjs from 'dayjs'
 import {
@@ -30,11 +15,11 @@ import {
 	watchEffect,
 } from 'vue'
 
+import { useInstanceMenu } from '@/features/instances/use-instance-menu'
 import { trackEvent } from '@/helpers/analytics'
 import { get_project_v3_many } from '@/helpers/cache.js'
 import { toError } from '@/helpers/errors'
-import { install_duplicate_instance } from '@/helpers/install'
-import { edit, edit_icon, remove } from '@/helpers/instance'
+import { remove } from '@/helpers/instance'
 import {
 	create_group as createInstanceGroup,
 	delete_group as deleteInstanceGroup,
@@ -113,7 +98,7 @@ export type InstanceCard = {
 }
 
 type InstanceContextMenu = {
-	open: (event: MouseEvent, options: ButtonMenuOption[]) => void
+	open: (event: MouseEvent, options: ContextMenuOptions) => void
 }
 
 type ConfirmDeleteModal = {
@@ -179,7 +164,7 @@ const instanceActionMessages = defineMessages({
 
 function createLibraryState(instances: Ref<GameInstance[]>) {
 	const { handleError } = injectNotificationManager()
-	const { formatMessage } = useVIntl()
+	const { getInstanceOptions } = useInstanceMenu()
 
 	const search = ref('')
 	const filters = useStorage<LibraryFilters>(
@@ -1173,198 +1158,49 @@ function createLibraryState(instances: Ref<GameInstance[]>) {
 		currentDeleteInstanceId.value = null
 	}
 
-	const duplicateInstance = async (instanceId: string) => {
-		await install_duplicate_instance(instanceId).catch((error) => handleError(toError(error)))
-	}
-
-	const selectInstanceIcon = async (item: InstanceCard) => {
-		const iconPath = await openDialog({
-			multiple: false,
-			filters: [
-				{
-					name: 'Image',
-					extensions: ['png', 'jpeg', 'svg', 'webp', 'gif', 'jpg'],
-				},
-			],
-		})
-
-		if (!iconPath) return
-
-		try {
-			await edit_icon(item.instance.id, iconPath)
-			trackEvent('InstanceSetIcon')
-		} catch (error) {
-			handleError(toError(error))
-		}
-	}
-
-	const removeInstanceIcon = async (item: InstanceCard) => {
-		try {
-			await edit_icon(item.instance.id, null)
-			trackEvent('InstanceRemoveIcon')
-		} catch (error) {
-			handleError(toError(error))
-		}
-	}
-
-	const openInstanceIconEditor = async (item: InstanceCard) => {
-		currentIconEditorInstanceId.value = item.instance.id
+	const openInstanceIconEditor = async (instance: GameInstance) => {
+		currentIconEditorInstanceId.value = instance.id
 		await nextTick()
 		iconEditorModal.value?.show()
-		trackEvent(item.instance.icon_config ? 'InstanceEditCreatedIcon' : 'InstanceCreateIcon')
+		trackEvent(instance.icon_config ? 'InstanceEditCreatedIcon' : 'InstanceCreateIcon')
 	}
 
 	const handleInstanceIconSaved = (_iconPath: string, _config: InstanceIconConfig) => {
 		trackEvent('InstanceSaveCreatedIcon')
 	}
 
-	const setInstanceGroups = async (item: InstanceCard, groupIds: string[]) =>
-		await edit(item.instance.id, { group_ids: groupIds }).catch((error) =>
-			handleError(toError(error)),
-		)
-
-	const buildInstanceIconOptions = (item: InstanceCard): ButtonMenuLeafOption[] => [
-		{
-			id: item.instance.icon_path ? 'replace_icon' : 'select_icon',
-			label: formatMessage(
-				item.instance.icon_path
-					? instanceActionMessages.replaceIcon
-					: instanceActionMessages.selectIcon,
-			),
-			icon: UploadIcon,
-			action: () => void selectInstanceIcon(item),
-		},
-		{
-			id: item.instance.icon_config ? 'edit_created_icon' : 'create_icon',
-			label: formatMessage(
-				item.instance.icon_config
-					? instanceActionMessages.editCreatedIcon
-					: instanceActionMessages.createIcon,
-			),
-			icon: PaletteIcon,
-			action: () => void openInstanceIconEditor(item),
-		},
-		{
-			id: 'remove_icon',
-			label: formatMessage(instanceActionMessages.removeIcon),
-			icon: TrashIcon,
-			shown: !!item.instance.icon_path,
-			action: () => void removeInstanceIcon(item),
-		},
-	]
-
 	const handleInstanceContextMenu = (
 		event: MouseEvent,
 		item: InstanceCard,
 		instanceGroupId: string,
 	) => {
-		const removableGroupId =
+		const removeFromGroupId =
 			displayState.value.group === 'Group' &&
 			instanceGroupId !== 'group:none' &&
 			instanceGroupId !== FAVORITES_GROUP_ID
 				? instanceGroupId
 				: null
-		const isFavorite = item.instance.group_ids.includes(FAVORITES_GROUP_ID)
-		const canAddContent = !item.instance.quarantined && !item.instance.link
 
-		instanceOptions.value?.open(event, [
-			{
-				id: 'stop',
-				label: formatMessage(instanceActionMessages.stop),
-				icon: StopCircleIcon,
-				shown: item.playing,
-				tone: 'red',
-				action: () => void item.stop(null, 'InstanceGridContextMenu'),
-			},
-			{
-				id: 'play',
-				label: formatMessage(instanceActionMessages.play),
-				icon: PlayIcon,
-				shown: !item.playing && !item.instance.quarantined,
-				tone: 'brand',
-				action: () => void item.play(null, 'InstanceGridContextMenu'),
-			},
-			{
-				id: isFavorite ? 'remove_from_favorites' : 'add_to_favorites',
-				label: formatMessage(
-					isFavorite
-						? instanceActionMessages.removeFromFavorites
-						: instanceActionMessages.addToFavorites,
-				),
-				icon: StarIcon,
-				action: () =>
-					void setInstanceGroups(
-						item,
-						isFavorite
-							? item.instance.group_ids.filter((groupId) => groupId !== FAVORITES_GROUP_ID)
-							: [...new Set([...item.instance.group_ids, FAVORITES_GROUP_ID])],
-					),
-			},
-			{ type: 'divider' },
-			{
-				id: 'add_content',
-				label: formatMessage(instanceActionMessages.addContent),
-				icon: PlusIcon,
-				shown: canAddContent,
-				action: () => void item.addContent(),
-			},
-			{ type: 'divider', shown: canAddContent },
-			{
-				id: 'edit',
-				label: formatMessage(instanceActionMessages.viewInstance),
-				icon: EyeIcon,
-				action: () => void item.seeInstance(),
-			},
-			{
-				id: 'duplicate',
-				label: formatMessage(instanceActionMessages.duplicateInstance),
-				icon: ClipboardCopyIcon,
-				disabled: item.instance.install_stage !== 'installed',
-				action: () => void duplicateInstance(item.instance.id),
-			},
-			{
-				id: 'open',
-				label: formatMessage(instanceActionMessages.openFolder),
-				icon: FolderOpenIcon,
-				action: () => void item.openFolder(),
-			},
-			{
-				id: 'copy',
-				label: formatMessage(instanceActionMessages.copyPath),
-				icon: ClipboardCopyIcon,
-				action: () => void navigator.clipboard.writeText(item.instance.id),
-			},
-			{
-				type: 'submenu',
-				id: 'edit_icon',
-				label: formatMessage(instanceActionMessages.editIcon),
-				icon: EditIcon,
-				options: buildInstanceIconOptions(item),
-			},
-			{
-				id: 'remove_from_group',
-				label: formatMessage(instanceActionMessages.removeFromGroup),
-				icon: MinusIcon,
-				shown: !!removableGroupId,
-				action: () =>
-					void setInstanceGroups(
-						item,
-						item.instance.group_ids.filter((groupId) => groupId !== removableGroupId),
-					),
-			},
-			{ type: 'divider' },
-			{
-				id: 'delete',
-				label: formatMessage(instanceActionMessages.delete),
-				icon: TrashIcon,
-				tone: 'red',
-				hoverFilledOnly: true,
-				action: () => {
-					currentDeleteInstanceId.value = item.instance.id
-					confirmDeleteModal.value?.show()
+		instanceOptions.value?.open(event, () =>
+			getInstanceOptions(
+				{
+					instance: item.instance,
+					playing: item.playing,
+					play: () => item.play(null, 'InstanceGridContextMenu'),
+					stop: () => item.stop(null, 'InstanceGridContextMenu'),
+					openFolder: () => item.openFolder(),
 				},
-			},
-		])
+				{
+					removeFromGroupId,
+					includeFavorites: true,
+					onEditCreatedIcon: (instance) => void openInstanceIconEditor(instance),
+					onDelete: (instance) => {
+						currentDeleteInstanceId.value = instance.id
+						confirmDeleteModal.value?.show()
+					},
+				},
+			),
+		)
 	}
 
 	return {

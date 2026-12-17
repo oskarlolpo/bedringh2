@@ -15,6 +15,9 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 const DEFAULT_GAME_VERSION: &str = "26.3";
+const MIRROR_HORIZON_TAG: &str = "nightly-2026-11-22-f1bb66f";
+const MIRROR_HORIZON_URL: &str =
+    "https://horizon-mirror.nikitagrimm.de/Horizon-Offline-Windows-x64.zip";
 const FALLBACK_HORIZON_TAG: &str = "v0.2.97.1";
 const FALLBACK_HORIZON_URL: &str =
     "https://github.com/gerdaroot/Horizon-Offline-Launcher/releases/download/v0.2.97.1/horizon-windows-x64.zip";
@@ -80,28 +83,64 @@ fn target_asset_name() -> &'static str {
 fn fallback_versions() -> Vec<HorizonVersion> {
     vec![
         HorizonVersion {
-            id: FALLBACK_HORIZON_TAG.to_string(),
-            label: "0.2.97.1 (Offline)".to_string(),
+            id: MIRROR_HORIZON_TAG.to_string(),
+            label: "Nightly 2026-11-22 · f1bb66f (Mirror / Native SDK)".to_string(),
             game_version: DEFAULT_GAME_VERSION.to_string(),
-            download_url: FALLBACK_HORIZON_URL.to_string(),
+            download_url: MIRROR_HORIZON_URL.to_string(),
             stable: true,
         },
         HorizonVersion {
+            id: FALLBACK_HORIZON_TAG.to_string(),
+            label: "0.2.97.1 (Offline, legacy)".to_string(),
+            game_version: DEFAULT_GAME_VERSION.to_string(),
+            download_url: FALLBACK_HORIZON_URL.to_string(),
+            stable: false,
+        },
+        HorizonVersion {
             id: FALLBACK_ONESHOT_TAG.to_string(),
-            label: "0.2.97 + Oneshot".to_string(),
+            label: "0.2.97 + Oneshot (legacy)".to_string(),
             game_version: DEFAULT_GAME_VERSION.to_string(),
             download_url: FALLBACK_ONESHOT_URL.to_string(),
-            stable: true,
+            stable: false,
         },
     ]
+}
+
+fn derive_dated_nightly_id(tag_name: &str, raw_name: &str) -> String {
+    if tag_name != "nightly" {
+        return tag_name.to_string();
+    }
+    // Parse names like "Nightly 2026-12-13 · 7ec3f5b" -> "nightly-2026-12-13-7ec3f5b"
+    let mut date_part: Option<&str> = None;
+    let mut sha_part: Option<&str> = None;
+    for tok in raw_name.split(|c: char| !c.is_ascii_alphanumeric() && c != '-') {
+        if tok.len() == 10
+            && tok.as_bytes()[4] == b'-'
+            && tok.as_bytes()[7] == b'-'
+            && tok.chars().all(|c| c.is_ascii_digit() || c == '-')
+        {
+            date_part = Some(tok);
+        } else if (7..=12).contains(&tok.len())
+            && tok.chars().all(|c| c.is_ascii_hexdigit())
+            && tok.chars().any(|c| c.is_ascii_alphabetic())
+        {
+            sha_part = Some(tok);
+        }
+    }
+    match (date_part, sha_part) {
+        (Some(d), Some(s)) => format!("nightly-{d}-{}", s.to_ascii_lowercase()),
+        (Some(d), None) => format!("nightly-{d}"),
+        _ => tag_name.to_string(),
+    }
 }
 
 async fn fetch_repo_horizon_releases(
     client: &reqwest::Client,
     repo: &str,
     suffix: &str,
+    per_page: usize,
 ) -> Vec<HorizonVersion> {
-    let url = format!("https://api.github.com/repos/{repo}/releases?per_page=10");
+    let url = format!("https://api.github.com/repos/{repo}/releases?per_page={per_page}");
     let Ok(resp) = client.get(&url).send().await else {
         return Vec::new();
     };
@@ -123,13 +162,14 @@ async fn fetch_repo_horizon_releases(
             .as_deref()
             .filter(|s| !s.trim().is_empty())
             .unwrap_or(&rel.tag_name);
+        let id = derive_dated_nightly_id(&rel.tag_name, raw_name);
         let label = format!("{raw_name} ({suffix})");
         out.push(HorizonVersion {
-            id: rel.tag_name,
+            id,
             label,
             game_version: DEFAULT_GAME_VERSION.to_string(),
             download_url: asset.browser_download_url.clone(),
-            stable: !rel.prerelease,
+            stable: !rel.prerelease || rel.tag_name == "nightly",
         });
     }
     out
@@ -138,18 +178,34 @@ async fn fetch_repo_horizon_releases(
 pub async fn fetch_horizon_versions() -> Result<Vec<HorizonVersion>> {
     let client = reqwest::Client::builder()
         .user_agent("bedringh-launcher/1.0")
-        .timeout(std::time::Duration::from_secs(6))
+        .timeout(std::time::Duration::from_secs(8))
         .build()
         .unwrap_or_default();
 
-    let (offline_list, oneshot_list) = tokio::join!(
-        fetch_repo_horizon_releases(&client, "gerdaroot/Horizon-Offline-Launcher", "Offline"),
-        fetch_repo_horizon_releases(&client, "A22D3THLEE/oneshot-horizon-builds", "Oneshot"),
+    let (official_list, offline_list, oneshot_list) = tokio::join!(
+        fetch_repo_horizon_releases(&client, "horizon-rust/horizon", "Official", 30),
+        fetch_repo_horizon_releases(&client, "gerdaroot/Horizon-Offline-Launcher", "Offline", 10),
+        fetch_repo_horizon_releases(&client, "A22D3THLEE/oneshot-horizon-builds", "Oneshot", 10),
     );
 
     let mut combined = Vec::new();
-    combined.extend(offline_list);
-    combined.extend(oneshot_list);
+    combined.extend(official_list);
+    if !combined.iter().any(|v| v.id == MIRROR_HORIZON_TAG) {
+        combined.push(HorizonVersion {
+            id: MIRROR_HORIZON_TAG.to_string(),
+            label: "Nightly 2026-11-22 · f1bb66f (Mirror / Native SDK)".to_string(),
+            game_version: DEFAULT_GAME_VERSION.to_string(),
+            download_url: MIRROR_HORIZON_URL.to_string(),
+            stable: true,
+        });
+    }
+    for v in offline_list.into_iter().chain(oneshot_list) {
+        if !combined.iter().any(|e| e.id == v.id) {
+            let mut v = v;
+            v.stable = false;
+            combined.push(v);
+        }
+    }
 
     if combined.is_empty() {
         return Ok(fallback_versions());
@@ -358,23 +414,36 @@ async fn download_and_extract_horizon(
 
     let archive_clone = archive_path.clone();
     let dest_clone = dest_dir.to_path_buf();
+    let nested_asset = target_asset_name().to_string();
     tokio::task::spawn_blocking(move || -> std::result::Result<(), String> {
-        let f = std::fs::File::open(&archive_clone).map_err(|e| e.to_string())?;
-        let mut zip = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
-        for i in 0..zip.len() {
-            let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
-            let Some(rel_path) = entry.enclosed_name().map(|p| p.to_path_buf()) else {
-                continue;
-            };
-            let out_path = dest_clone.join(rel_path);
-            if entry.is_dir() {
-                std::fs::create_dir_all(&out_path).map_err(|e| e.to_string())?;
-            } else {
-                if let Some(parent) = out_path.parent() {
-                    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        fn extract_zip_to(zip_path: &Path, dst: &Path) -> std::result::Result<(), String> {
+            let f = std::fs::File::open(zip_path).map_err(|e| e.to_string())?;
+            let mut zip = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+            for i in 0..zip.len() {
+                let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
+                let Some(rel_path) = entry.enclosed_name().map(|p| p.to_path_buf()) else {
+                    continue;
+                };
+                let out_path = dst.join(rel_path);
+                if entry.is_dir() {
+                    std::fs::create_dir_all(&out_path).map_err(|e| e.to_string())?;
+                } else {
+                    if let Some(parent) = out_path.parent() {
+                        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                    }
+                    let mut outfile =
+                        std::fs::File::create(&out_path).map_err(|e| e.to_string())?;
+                    std::io::copy(&mut entry, &mut outfile).map_err(|e| e.to_string())?;
                 }
-                let mut outfile = std::fs::File::create(&out_path).map_err(|e| e.to_string())?;
-                std::io::copy(&mut entry, &mut outfile).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
+
+        extract_zip_to(&archive_clone, &dest_clone)?;
+        if find_file_recursive(&dest_clone, client_exe_name()).is_none() {
+            if let Some(inner_zip) = find_file_recursive(&dest_clone, &nested_asset) {
+                extract_zip_to(&inner_zip, &dest_clone)?;
+                let _ = std::fs::remove_file(&inner_zip);
             }
         }
         Ok(())
@@ -765,6 +834,127 @@ async fn try_prepare_horizon_sounds(
     let _ = cmd.status().await;
 }
 
+pub(crate) async fn prepare_horizon_dir(
+    state: &State,
+    instance: &Instance,
+    horizon_root: &Path,
+    loading_bar: Option<&LoadingBarId>,
+) -> Result<()> {
+    let prepare_exe = find_file_recursive(horizon_root, prepare_exe_name()).ok_or_else(|| {
+        crate::ErrorKind::LauncherError(format!(
+            "В папке Horizon не найден {}",
+            prepare_exe_name()
+        ))
+    })?;
+    let prep = &prepare_exe;
+    let prep_root = prep.parent().unwrap_or(horizon_root);
+    ensure_vc_redist_on_windows(&state.directories.caches_dir()).await?;
+
+    let (lock_mc_version, lock_java_major) =
+        ensure_pinned_manifest(state, prep_root, DEFAULT_GAME_VERSION).await?;
+    let info = query_prepare_info(prep).await;
+    let prep_mc_version = info
+        .as_ref()
+        .and_then(|i| i.minecraft.clone())
+        .unwrap_or(lock_mc_version);
+    let resources_dir = prep_root
+        .join(".local")
+        .join("horizon-client")
+        .join(&prep_mc_version);
+
+    let resources_ready = resources_dir.join("asset-index.json").exists()
+        || resources_dir.join(".horizon-prepare.lock").exists()
+        || check_resources_ready(prep, &resources_dir).await;
+
+    if resources_ready {
+        return Ok(());
+    }
+
+    let phase_details = InstallPhaseDetails::Minecraft {
+        game_version: prep_mc_version.clone(),
+        loader: crate::state::ModLoader::Horizon,
+    };
+
+    if let Some(bar) = loading_bar {
+        let _ = emit_loading(bar, 55.0, Some("Downloading Minecraft 26.3 assets..."));
+    }
+
+    let pinned_manifest = prep_root
+        .join(".local")
+        .join("minecraft")
+        .join(&prep_mc_version)
+        .join("manifest.json");
+
+    let (minecraft, version_index) =
+        crate::launcher::resolve_minecraft_manifest(&prep_mc_version, state).await?;
+    let version = &minecraft.versions[version_index];
+    let mut version_info =
+        download::download_version_info(state, version, None, None, None, None).await?;
+    if pinned_manifest.exists() {
+        if let Ok(pinned_bytes) = fs::read(&pinned_manifest).await {
+            if let Ok(pinned_info) =
+                serde_json::from_slice::<daedalus::minecraft::VersionInfo>(&pinned_bytes)
+            {
+                version_info = pinned_info;
+            }
+        }
+    }
+    download::download_minecraft(
+        state,
+        &version_info,
+        loading_bar,
+        std::env::consts::ARCH,
+        false,
+        false,
+        None,
+        phase_details,
+    )
+    .await?;
+
+    if pinned_manifest.exists() {
+        ensure_pinned_manifest_files(state, &pinned_manifest, &prep_mc_version).await?;
+    }
+
+    let server_jar = ensure_server_jar(state, &version_info).await?;
+    let mc_dir = state.directories.metadata_dir();
+
+    let java_major = info
+        .as_ref()
+        .and_then(|i| i.java_major)
+        .or(lock_java_major)
+        .unwrap_or(25);
+    let java_bin = match find_java_in_meta(&state.directories.metadata_dir(), java_major) {
+        Some(path) => path,
+        None => jre::auto_install_java(java_major).await?,
+    };
+    let java_home = java_bin
+        .parent()
+        .and_then(|p| p.parent())
+        .map(|p| p.to_path_buf())
+        .ok_or_else(|| {
+            crate::ErrorKind::LauncherError(format!(
+                "Не удалось определить JAVA_HOME из {:?}",
+                java_bin
+            ))
+        })?;
+
+    if let Some(bar) = loading_bar {
+        let _ = emit_loading(bar, 75.0, Some("Preparing Horizon resources..."));
+    }
+
+    run_horizon_prepare(
+        prep,
+        server_jar.as_deref(),
+        &mc_dir,
+        prep_root,
+        Some(&java_home),
+    )
+    .await?;
+
+    try_prepare_horizon_sounds(prep, &mc_dir, prep_root, Some(&java_home)).await;
+    Ok(())
+}
+
 pub async fn install_horizon(
     state: &State,
     instance: &Instance,
@@ -955,6 +1145,95 @@ pub async fn install_horizon(
     Ok(())
 }
 
+async fn prepare_offline_skin_env(home_dir: &Path) -> Vec<(String, String)> {
+    use crate::api::minecraft_skins::{
+        MinecraftSkinVariant, get_available_capes, get_available_skins, png_util,
+    };
+    use futures::TryStreamExt;
+    use image::GenericImageView;
+
+    let mut envs = Vec::new();
+    let Ok(skins) = get_available_skins().await else {
+        return envs;
+    };
+    let Some(equipped) = skins.into_iter().find(|s| s.is_equipped) else {
+        return envs;
+    };
+
+    if let Ok(stream) = png_util::url_to_data_stream(&equipped.texture).await {
+        if let Ok(raw_bytes) = stream
+            .try_fold(Vec::new(), |mut acc, chunk| async move {
+                acc.extend_from_slice(&chunk);
+                Ok(acc)
+            })
+            .await
+        {
+            if let Ok(img) = image::load_from_memory(&raw_bytes) {
+                let (w, h) = img.dimensions();
+                let out_bytes = if w == 64 && (h == 64 || h == 32) {
+                    Some(raw_bytes)
+                } else if w > 64 && w % 64 == 0 && (h == w || h * 2 == w) {
+                    let out_h = (h * 64) / w;
+                    let resized =
+                        img.resize_exact(64, out_h, image::imageops::FilterType::Nearest);
+                    let mut buf = std::io::Cursor::new(Vec::new());
+                    if resized
+                        .write_to(&mut buf, image::ImageFormat::Png)
+                        .is_ok()
+                    {
+                        Some(buf.into_inner())
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+
+                if let Some(png_bytes) = out_bytes {
+                    let skin_path = home_dir.join("skin.png");
+                    if fs::write(&skin_path, &png_bytes).await.is_ok() {
+                        envs.push((
+                            "HORIZON_OFFLINE_SKIN".to_string(),
+                            skin_path.to_string_lossy().to_string(),
+                        ));
+                        let model = match equipped.variant {
+                            MinecraftSkinVariant::Slim => "slim",
+                            _ => "classic",
+                        };
+                        envs.push(("HORIZON_OFFLINE_SKIN_MODEL".to_string(), model.to_string()));
+                    }
+                }
+            }
+        }
+    }
+
+    if let Some(cape_id) = equipped.cape_id {
+        if let Ok(capes) = get_available_capes().await {
+            if let Some(cape) = capes.into_iter().find(|c| c.id == cape_id) {
+                if let Ok(stream) = png_util::url_to_data_stream(&cape.texture).await {
+                    if let Ok(cape_bytes) = stream
+                        .try_fold(Vec::new(), |mut acc, chunk| async move {
+                            acc.extend_from_slice(&chunk);
+                            Ok(acc)
+                        })
+                        .await
+                    {
+                        let cape_path = home_dir.join("cape.png");
+                        if fs::write(&cape_path, &cape_bytes).await.is_ok() {
+                            envs.push((
+                                "HORIZON_OFFLINE_CAPE".to_string(),
+                                cape_path.to_string_lossy().to_string(),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    envs
+}
+
 pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMetadata> {
     let state = State::get().await?;
     let instance = &context.instance;
@@ -962,7 +1241,7 @@ pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMe
     let instance_path =
         crate::api::instance::get_full_path_by_path(&instance.path).await?;
 
-    let (build_id, build_label) = match content_set
+    let (mut build_id, mut build_label) = match content_set
         .loader_version
         .as_deref()
         .filter(|s| !s.trim().is_empty() && *s != "latest")
@@ -986,6 +1265,34 @@ pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMe
             (selected.id, selected.label)
         }
     };
+
+    // Legacy 0.2.97 builds reject modern playhorizon.dev mods (unknown field `homepage` / `[wasm]`).
+    // Automatically upgrade execution to the compatible Mirror/SDK build when .hmod files are present.
+    let is_legacy_0297 = build_id.contains("0.2.97") || build_id.starts_with("oneshot-");
+    let has_any_hmod = std::fs::read_dir(instance_path.join("horizon-mods"))
+        .ok()
+        .map(|rd| {
+            rd.flatten().any(|e| {
+                e.file_name()
+                    .to_str()
+                    .map(|n| n.ends_with(".hmod"))
+                    .unwrap_or(false)
+            })
+        })
+        .unwrap_or(false);
+    let mut effective_content_set = content_set.clone();
+    if is_legacy_0297 && has_any_hmod {
+        crate::state::emit_legacy_log_pub(
+            &instance.id,
+            &format!(
+                "Horizon {build_id} не поддерживает современные .hmod (homepage/[wasm]) — переключаюсь на {MIRROR_HORIZON_TAG}..."
+            ),
+        );
+        build_id = MIRROR_HORIZON_TAG.to_string();
+        build_label = format!("{MIRROR_HORIZON_TAG} (Mirror / Native SDK)");
+        effective_content_set.loader_version = Some(MIRROR_HORIZON_TAG.to_string());
+    }
+
     let build_dir = state
         .directories
         .caches_dir()
@@ -1033,7 +1340,7 @@ pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMe
             game_version: mc_version.clone(),
             loader: content_set.loader,
         };
-        install_horizon(&state, instance, content_set, None, None, &details).await?;
+        install_horizon(&state, instance, &effective_content_set, None, None, &details).await?;
         client_exe_opt = find_file_recursive(&build_dir, client_exe_name());
         if let Some(root) = client_exe_opt.as_ref().and_then(|exe| exe.parent()) {
             let local_res = root.join(".local").join("horizon-client").join(&mc_version);
@@ -1043,12 +1350,56 @@ pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMe
         }
     }
 
-    let client_exe = client_exe_opt.ok_or_else(|| {
+    let mut client_exe = client_exe_opt.ok_or_else(|| {
         crate::ErrorKind::LauncherError(format!(
             "Не найден исполняемый файл {}",
             client_exe_name()
         ))
     })?;
+
+    // Check if native mods are enabled; compile & launch native-<hash>/horizon-client.exe if needed
+    if let Ok(native_status) =
+        crate::launcher::horizon_native::get_native_status(&state, &instance.path).await
+    {
+        if native_status.state != "none" {
+            let final_native = if native_status.state == "up_to_date" {
+                native_status
+            } else {
+                crate::state::emit_legacy_log_pub(
+                    &instance.id,
+                    "Нативные моды изменились — запускаю сборку Horizon...",
+                );
+                crate::launcher::horizon_native::build_native_client(
+                    &state,
+                    instance,
+                    &instance.path,
+                    None,
+                )
+                .await?
+            };
+            if let Some(native_exe) = final_native.client_exe {
+                let p = PathBuf::from(&native_exe);
+                if p.exists() {
+                    client_exe = p;
+                    // Use the prepared assets copy outside the CLI's private store
+                    // (`caches/horizon/builds/<tag>`), so horizon-client does not require
+                    // registration in horizon-launcher's lease registry.
+                    let external_sdk_res = state
+                        .directories
+                        .caches_dir()
+                        .join("horizon")
+                        .join("builds")
+                        .join(MIRROR_HORIZON_TAG)
+                        .join(".local")
+                        .join("horizon-client")
+                        .join(&mc_version);
+                    if external_sdk_res.exists() {
+                        resources_dir = external_sdk_res;
+                    }
+                }
+            }
+        }
+    }
 
     let home_dir = instance_path.join(".horizon");
     fs::create_dir_all(&home_dir).await?;
@@ -1084,6 +1435,7 @@ pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMe
     let mut command = Command::new(&client_exe);
     command
         .current_dir(&instance_path)
+        .env("HORIZON_HOME", &instance_path)
         .arg("--width")
         .arg(width.to_string())
         .arg("--height")
@@ -1095,6 +1447,10 @@ pub async fn launch_horizon(context: &InstanceLaunchContext) -> Result<ProcessMe
 
     if resources_dir.exists() {
         command.arg("--resources").arg(&resources_dir);
+    }
+
+    for (k, v) in prepare_offline_skin_env(&home_dir).await {
+        command.env(k, v);
     }
 
     let keep_alive = tempfile::tempdir()?;

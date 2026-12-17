@@ -983,6 +983,24 @@
   "app.instance.content.managed-content.shared-header": {
     "message": "Shared content"
   },
+  "app.instance.duplicate-modal.duplicate": {
+    "message": "Duplicate"
+  },
+  "app.instance.duplicate-modal.header": {
+    "message": "Duplicate"
+  },
+  "app.instance.duplicate-modal.icon.customize": {
+    "message": "Customize"
+  },
+  "app.instance.duplicate-modal.icon.randomize": {
+    "message": "Randomize"
+  },
+  "app.instance.duplicate-modal.icon.upload": {
+    "message": "Upload"
+  },
+  "app.instance.duplicate-modal.name.label": {
+    "message": "Name"
+  },
   "app.instance.modpack-already-installed.body": {
     "message": "This modpack is already installed in the <bold>{instanceName}</bold> instance. Are you sure you want to duplicate it?"
   },
@@ -1524,7 +1542,7 @@
     "message": "Delete"
   },
   "app.library.instance.action.duplicate": {
-    "message": "Duplicate instance"
+    "message": "Duplicate"
   },
   "app.library.instance.action.hide-from-library": {
     "message": "Hide from library"
@@ -1543,6 +1561,9 @@
   },
   "app.library.instance.action.remove-from-group": {
     "message": "Remove from group"
+  },
+  "app.library.instance.action.settings": {
+    "message": "Settings"
   },
   "app.library.instance.action.show-in-library": {
     "message": "Show in library"
@@ -4896,7 +4917,7 @@
     "message": "Locked instances cannot be duplicated."
   },
   "instance.settings.tabs.general.duplicate-instance": {
-    "message": "Duplicate instance"
+    "message": "Duplicate"
   },
   "instance.settings.tabs.general.duplicate-instance.description": {
     "message": "Creates a copy of this instance, including worlds, configs, mods, etc."
