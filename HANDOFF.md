@@ -36,12 +36,16 @@ Port Modrinth App `0.24.1` and `0.24.2` (`modrinth/code` `v0.24.0..v0.24.2`) int
   - **Locales (`apps/app-frontend/src/locales/*`, `packages/ui/src/locales/*`):** merged Crowdin & `0.24.2` locale additions/updates while preserving all Bedringh custom `ru-RU` and legacy UI keys.
 
 ## Verified Facts
+- **Git Branch & Commit:** `feat/modrinth-0.23.6-preview` at commit `07ff5ee1d` (`git push origin feat/modrinth-0.23.6-preview`, exit `0`).
 - **Local Checks:**
   - `pnpm --filter @modrinth/app-frontend exec vite build`: exit `0` (`built in 1m 4s`).
   - `cargo check -p modrinth-sandbox -p theseus -p theseus_gui`: exit `0` (`Finished 'dev' profile in 6m 14s`; 4 pre-existing/unrelated warnings in `acquire_content.rs`, `content_hash.rs`, `verified_files.rs`, `horizon_mods.rs`).
+- **CI Build & Draft Pre-release:**
+  - `theseus-build.yml` run `50096525969` (`app-version-override=0.0.48-pre.1`, `create-draft-prerelease=false`) completed `Build (windows-latest)` in `16m21s`, exit `0`. Local download of the CI artifact from `productionresultssa31.blob.core.windows.net` timed out (`curl: (28)` after 90s at `48089 / 27885746` bytes).
+  - `theseus-build.yml` run `50102260502` (`app-version-override=0.0.48-pre.1`, `create-draft-prerelease=true`) completed `Build (windows-latest)` in `22m59s` (`WATCH_EXIT=0`) and created hidden Draft Pre-release `v0.0.48-pre.1` (`id: 486717539`, `draft: true`, `prerelease: true`) with `Bedringh_0.0.48-pre.1_x64-setup.exe` (`27,895,318` bytes): https://github.com/oskarlolpo/bedringh2/releases/tag/untagged-2bc00533ff4c91300e01
 
 ## Not Yet Verified
-- Live Windows runtime verification of the `0.0.48-pre.1` installer (Horizon native mod compilation, Java 8 Fabric launch, Duplicate Instance modal, `Shift+Enter` context menus, Light Mode card surfaces, and `app_zoom` feature flag).
+- Live Windows runtime verification of `Bedringh_0.0.48-pre.1_x64-setup.exe` (Horizon native mod compilation, Java 8 Fabric launch, Duplicate Instance modal, `Shift+Enter` context menus, Light Mode card surfaces, and `app_zoom` feature flag).
 
 ## Next Step
-1. Commit, push to `feat/modrinth-0.23.6-preview`, run `theseus-build.yml` (`app-version-override=0.0.48-pre.1`), download the Windows NSIS bundle, and publish the hidden Draft Pre-release in `oskarlolpo/bedringh2`.
+1. Download and run `Bedringh_0.0.48-pre.1_x64-setup.exe` from the Draft Pre-release on Windows, test instance duplication modal, `Shift+Enter` context menus, Light Mode card shadows, and Horizon native mod compilation.
