@@ -76,6 +76,7 @@ jobs:
 
           jq -nc \
             --arg versionTag "${VERSION_TAG#v}" \
+            --arg releaseTag "${VERSION_TAG}" \
             --rawfile releaseNotes release-notes.md \
             --arg windowsX64UpdateArtifactSignature "$windowsSig" \
           '{
@@ -85,8 +86,8 @@ jobs:
             "platforms": {
               "windows-x86_64": {
                 "signature": $windowsX64UpdateArtifactSignature,
-                "url": @uri "${{ env.LAUNCHER_FILES_BUCKET_BASE_URL }}/\($versionTag)/windows/\("Bedringh_" + $versionTag + "_x64-setup.nsis.zip")",
-                "install_urls": [@uri "${{ env.LAUNCHER_FILES_BUCKET_BASE_URL }}/\($versionTag)/\("Bedringh_" + $versionTag + "_x64-setup.exe")"]
+                "url": @uri "${{ env.LAUNCHER_FILES_BUCKET_BASE_URL }}/\($releaseTag)/\("Bedringh_" + $versionTag + "_x64-setup.exe")",
+                "install_urls": [@uri "${{ env.LAUNCHER_FILES_BUCKET_BASE_URL }}/\($releaseTag)/\("Bedringh_" + $versionTag + "_x64-setup.exe")"]
               }
             }
           }' > updates.json
