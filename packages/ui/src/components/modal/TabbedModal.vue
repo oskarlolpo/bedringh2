@@ -94,8 +94,8 @@ const props = withDefaults(
 	}>(),
 	{
 		header: undefined,
-		maxWidth: '1200px',
-		width: '1200px',
+		maxWidth: '1040px',
+		width: '1040px',
 		closable: true,
 		onHide: undefined,
 		onAfterHide: undefined,
@@ -397,7 +397,7 @@ defineExpose({ show, hide, selectedTab, setTab })
 				? {
 						height: 'min(1024px, calc(100dvh - 6rem))',
 						maxHeight: 'calc(100dvh - 6rem)',
-						maxWidth: 'min(var(--modal-max-width), 1200px, calc(100vw - 6rem))',
+						maxWidth: `min(${maxWidth}, calc(100vw - 4rem))`,
 					}
 				: undefined
 		"
