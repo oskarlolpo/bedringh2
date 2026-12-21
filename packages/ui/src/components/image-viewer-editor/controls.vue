@@ -14,7 +14,8 @@ import Button from '#ui/components/base/buttons/Button.vue'
 import IconButton from '#ui/components/base/buttons/IconButton.vue'
 import SplitButton from '#ui/components/base/buttons/SplitButton.vue'
 import type { OverflowMenuOption } from '#ui/components/base/buttons/types'
-import Chips from '#ui/components/base/Chips.vue'
+import ColorPicker from '#ui/components/base/inputs/ColorPicker.vue'
+import SegmentedControl from '#ui/components/base/tabs/SegmentedControl.vue'
 import { useVIntl } from '#ui/composables/i18n'
 import { commonMessages } from '#ui/utils/common-messages'
 
@@ -104,10 +105,6 @@ function handlePropertyInput(event: Event) {
 	updatePropertyValue(Number((event.target as HTMLInputElement).value))
 }
 
-function handleColorInput(event: Event) {
-	updateColor((event.target as HTMLInputElement).value)
-}
-
 function formatEraserMode(value: ScreenshotEraserMode) {
 	return formatMessage(value === 'element' ? messages.element : messages.area)
 }
@@ -115,7 +112,7 @@ function formatEraserMode(value: ScreenshotEraserMode) {
 
 <template>
 	<div
-		class="absolute bottom-6 left-1/2 z-10 flex w-max max-w-[calc(100%_-_3rem)] -translate-x-1/2 items-center gap-2 rounded-[20px] border border-solid border-white/10 bg-surface-3 p-2 shadow-[0_1rem_3rem_rgb(0_0_0_/_32%)] max-[900px]:flex-wrap max-[900px]:justify-center"
+		class="absolute bottom-6 left-1/2 z-10 flex w-max max-w-[calc(100%_-_3rem)] -translate-x-1/2 items-center gap-2 rounded-[20px] border border-white/10 bg-surface-3 p-2 shadow-[0_1rem_3rem_rgb(0_0_0_/_32%)] max-[900px]:flex-wrap max-[900px]:justify-center"
 		@click.stop
 	>
 		<div v-if="hasPropertyControls" class="flex min-w-0 items-center gap-2">
@@ -127,36 +124,21 @@ function formatEraserMode(value: ScreenshotEraserMode) {
 					{{ formatMessage(messages.resetCrop) }}
 				</Button>
 			</div>
-			<Chips
+			<SegmentedControl
 				v-if="showEraserMode"
 				v-model="eraserMode"
 				:items="eraserModes"
 				:format-label="formatEraserMode"
 				:aria-label="formatMessage(messages.eraserMode)"
-				size="small"
-				hide-checkmark-icon
 			/>
-			<label
+			<ColorPicker
 				v-if="hasColorProperty"
-				v-tooltip="formatMessage(messages.colour)"
-				class="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-[filter,box-shadow] hover:brightness-125 focus-within:ring-4 focus-within:ring-brand-shadow"
-			>
-				<span
-					class="size-full rounded-xl border border-solid border-surface-5"
-					:style="{ backgroundColor: color }"
-				/>
-				<input
-					:value="color"
-					type="color"
-					:aria-label="formatMessage(messages.colour)"
-					class="absolute inset-0 cursor-pointer opacity-0"
-					@focus="beginPropertyEdit"
-					@pointerdown="beginPropertyEdit"
-					@input="handleColorInput"
-					@change="commitPropertyEdit"
-					@blur="commitPropertyEdit"
-				/>
-			</label>
+				:model-value="color"
+				:label="formatMessage(messages.colour)"
+				@update:model-value="updateColor"
+				@focus="beginPropertyEdit"
+				@change="commitPropertyEdit"
+			/>
 			<div
 				v-if="propertyValueKind"
 				class="flex w-52 min-w-0 items-center gap-2"
@@ -186,7 +168,7 @@ function formatEraserMode(value: ScreenshotEraserMode) {
 					:max="propertyMax"
 					step="1"
 					:aria-label="formatMessage(propertyValueKind === 'size' ? messages.size : messages.width)"
-					class="editor-property-value h-9 w-12 shrink-0 rounded-xl border border-solid border-surface-5 bg-surface-4 px-1 text-center text-base font-semibold leading-5 tabular-nums text-white outline-none focus:ring-4 focus:ring-brand-shadow"
+					class="editor-property-value h-9 w-12 shrink-0 rounded-xl border border-surface-5 bg-surface-4 px-1 text-center text-base font-semibold leading-5 tabular-nums text-white outline-none focus:ring-4 focus:ring-brand-shadow"
 					@input="handlePropertyInput"
 				/>
 			</div>

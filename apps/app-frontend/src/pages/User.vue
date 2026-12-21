@@ -10,8 +10,47 @@
 			external-navigation
 		>
 			<template #project-actions="{ project }">
+				<template v-if="project.minecraft_server == null && serverContext">
+					<Button
+						v-if="project.project_types.includes('modpack')"
+						type="outlined"
+						class="!text-brand [&>svg]:!text-brand !shadow-[inset_0_0_0_1px_var(--color-brand)]"
+						@click.stop="router.push(`/project/${project.id}`)"
+					>
+						<DownloadIcon />
+						{{ formatMessage(commonMessages.installButton) }}
+					</Button>
+					<Button
+						v-else-if="getServerContentType(project)"
+						type="outlined"
+						class="!text-brand [&>svg]:!text-brand !shadow-[inset_0_0_0_1px_var(--color-brand)]"
+						:disabled="
+							isProjectInstalling(project.id) ||
+							serverInstallContent.installedProjectIds.value.has(project.id)
+						"
+						@click.stop="toggleServerProject(project)"
+					>
+						<SpinnerIcon v-if="isProjectInstalling(project.id)" class="animate-spin" />
+						<CheckIcon
+							v-else-if="
+								serverInstallContent.installedProjectIds.value.has(project.id) ||
+								isServerProjectSelected(project.id)
+							"
+						/>
+						<PlusIcon v-else />
+						{{
+							formatMessage(
+								serverInstallContent.installedProjectIds.value.has(project.id)
+									? commonMessages.installedLabel
+									: isServerProjectSelected(project.id)
+										? commonMessages.selectedLabel
+										: commonMessages.installButton,
+							)
+						}}
+					</Button>
+				</template>
 				<Button
-					v-if="project.minecraft_server == null"
+					v-else-if="project.minecraft_server == null"
 					type="outlined"
 					class="!text-brand [&>svg]:!text-brand !shadow-[inset_0_0_0_1px_var(--color-brand)]"
 					:disabled="isProjectInstalling(project.id)"
@@ -32,25 +71,34 @@
 				</Button>
 			</template>
 		</UserProfilePageLayout>
+		<SelectedProjectsFloatingBar
+			v-if="serverContext"
+			:selection="serverInstallContent.serverInstall.selection"
+		/>
 	</div>
 </template>
 
 <script setup lang="ts">
 import type { Labrinth } from '@modrinth/api-client'
-import { DownloadIcon, PlusIcon, SpinnerIcon } from '@modrinth/assets'
+import { CheckIcon, DownloadIcon, PlusIcon, SpinnerIcon } from '@modrinth/assets'
 import {
+	type BrowseInstallContentType,
 	Button,
 	commonMessages,
 	defineMessages,
 	injectNotificationManager,
 	provideUserProfile,
+	SelectedProjectsFloatingBar,
 	UserProfilePageLayout,
 	useVIntl,
 } from '@modrinth/ui'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, inject, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 
+import { useServerInstallContent } from '@/features/browse/server-install-content'
+import { injectSettingsActions } from '@/features/settings/settings-actions'
+import { get_project, get_version_many } from '@/helpers/cache.js'
 import {
 	block_user,
 	change_user_avatar,
@@ -63,13 +111,12 @@ import {
 	patch_user,
 	unblock_user,
 } from '@/helpers/users'
-import { appSettingsModalOpenProfileKey } from '@/providers/app-settings-modal'
-import { useBreadcrumb } from '@/providers/breadcrumbs'
 import { injectContentInstall } from '@/providers/content-install'
+import { useBreadcrumb } from '@/shared/breadcrumbs'
 
 const route = useRoute()
 const router = useRouter()
-const openProfileSettings = inject(appSettingsModalOpenProfileKey, () => {})
+const { openProfile: openProfileSettings } = injectSettingsActions()
 const queryClient = useQueryClient()
 const { formatMessage } = useVIntl()
 const { handleError } = injectNotificationManager()
@@ -113,6 +160,52 @@ async function installProject(project: Labrinth.Projects.v3.Project): Promise<vo
 	} catch (error) {
 		setProjectInstalling(project.id, false)
 		handleError(error)
+	}
+}
+
+const SERVER_INSTALLABLE_CONTENT_TYPES: BrowseInstallContentType[] = [
+	'mod',
+	'plugin',
+	'datapack',
+	'resourcepack',
+	'shader',
+]
+
+const serverInstallContent = useServerInstallContent({ inheritBreadcrumbServer: true })
+const { serverInstall } = serverInstallContent
+
+const serverContext = computed(() =>
+	serverInstall.isSetup.value ? null : serverInstallContent.target.value,
+)
+
+function getServerContentType(project: Labrinth.Projects.v3.Project) {
+	return SERVER_INSTALLABLE_CONTENT_TYPES.find((type) => project.project_types.includes(type))
+}
+
+function isServerProjectSelected(projectId: string): boolean {
+	return serverInstall.rootProjectIds.value.has(projectId)
+}
+
+async function getInstallProjectVersions(projectId: string) {
+	const project = await get_project(projectId, 'must_revalidate')
+	return (await get_version_many(
+		project.versions,
+		'must_revalidate',
+	)) as Labrinth.Versions.v2.Version[]
+}
+
+async function toggleServerProject(project: Labrinth.Projects.v3.Project): Promise<void> {
+	const contentType = getServerContentType(project)
+	if (!contentType || !serverContext.value || isProjectInstalling(project.id)) return
+
+	setProjectInstalling(project.id, true)
+	try {
+		await serverInstall.install(
+			{ project_id: project.id, name: project.name, icon_url: project.icon_url },
+			{ contentType, getProjectVersions: getInstallProjectVersions },
+		)
+	} finally {
+		setProjectInstalling(project.id, false)
 	}
 }
 
@@ -222,5 +315,5 @@ onBeforeRouteUpdate(async (to) => {
 	await ensureUserProfileData(id)
 })
 
-await ensureUserProfileData(userId.value)
+await Promise.all([ensureUserProfileData(userId.value), serverInstallContent.ready()])
 </script>

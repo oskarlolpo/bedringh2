@@ -160,8 +160,9 @@ export class NuxtModrinthClient extends XHRUploadClient {
 			// @ts-expect-error - $fetch is provided by Nuxt
 			const response = await $fetch<T>(url, {
 				method: options.method ?? 'GET',
+				responseType: options.responseType,
 				headers: options.headers,
-				body: options.body,
+				body: options.method === 'QUERY' ? toFetchBody(options.body) : options.body,
 				params: options.params,
 				timeout: options.timeout,
 				signal: options.signal,

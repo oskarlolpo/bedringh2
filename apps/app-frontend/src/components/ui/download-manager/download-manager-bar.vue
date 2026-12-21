@@ -3,8 +3,8 @@ import {
 	CheckIcon,
 	CircleAlertIcon,
 	DownloadIcon,
+	LoaderSpinnerIcon,
 	PauseIcon,
-	SpinnerIcon,
 } from '@modrinth/assets'
 import { defineMessages, truncatedTooltip, useFormatNumber, useVIntl } from '@modrinth/ui'
 import {
@@ -13,6 +13,7 @@ import {
 	useResizeObserver,
 	useWindowSize,
 } from '@vueuse/core'
+import { Motion } from 'motion-v'
 import { computed, nextTick, onMounted, onScopeDispose, ref, useTemplateRef, watch } from 'vue'
 
 import type { DownloadManagerJob } from './use-download-manager'
@@ -160,6 +161,10 @@ const layout = computed(() => {
 const compressed = ref(false)
 let compressAfterCollapse = false
 let compressionTimer: ReturnType<typeof setTimeout> | undefined
+const resizeTransition = computed(() =>
+	animate.value ? { type: 'spring' as const, stiffness: 260, damping: 32 } : { duration: 0 },
+)
+const contentTransition = computed(() => ({ duration: animate.value ? 0.18 : 0 }))
 
 watch(idle, (isIdle) => {
 	clearTimeout(compressionTimer)
@@ -184,17 +189,20 @@ defineExpose({ focus: () => trigger.value?.focus() })
 </script>
 
 <template>
-	<div
-		class="relative flex origin-right shrink-0 text-sm font-medium leading-5 text-primary transition-all duration-200"
+	<Motion
+		as="div"
+		class="relative flex origin-right shrink-0 text-sm font-medium leading-5 text-primary"
 		:class="{ 'download-bar-static': !animate }"
-		:style="{
-			width: `${layout.width}px`,
-			height: `${layout.height}px`,
-			borderRadius: `${layout.borderRadius}px`,
-			transform: `scaleX(${compressed && animate ? 0.9 : 1})`,
+		:initial="animate ? { width: layout.controlsWidth + 2, opacity: 0 } : false"
+		:animate="{
+			width: layout.width,
+			height: layout.height,
+			borderRadius: layout.borderRadius,
+			scaleX: compressed && animate ? 0.9 : 1,
 			opacity: measured ? 1 : 0,
 		}"
-		@transitionend="finishResize"
+		:transition="resizeTransition"
+		@animation-complete="finishResize"
 	>
 		<span
 			class="pointer-events-none invisible absolute left-0 top-0 h-0 w-full overflow-hidden whitespace-nowrap"
@@ -208,7 +216,7 @@ defineExpose({ focus: () => trigger.value?.focus() })
 			ref="trigger"
 			v-tooltip="formatMessage(messages.title)"
 			type="button"
-			class="relative isolate flex h-full w-full min-w-0 items-center overflow-hidden rounded-[inherit] border border-solid bg-transparent p-0 text-sm font-medium leading-5 text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+			class="relative isolate flex h-full w-full min-w-0 items-center overflow-hidden rounded-[inherit] border bg-transparent p-0 text-sm font-medium leading-5 text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
 			:class="[appearance.borderClass, { 'hover:bg-surface-4': !appearance.highlighted }]"
 			:aria-label="formatMessage(expanded ? messages.hide : messages.show)"
 			:aria-expanded="expanded"
@@ -216,18 +224,21 @@ defineExpose({ focus: () => trigger.value?.focus() })
 			aria-haspopup="dialog"
 			@keydown.esc.stop.prevent="$emit('close')"
 		>
-			<span
-				class="pointer-events-none absolute inset-0 -z-10 origin-left transition-all duration-300 motion-reduce:transition-none"
-				:style="{
-					backgroundColor: appearance.backgroundColor,
-					transform: `scaleX(${appearance.highlighted ? 1 : Math.max(0, Math.min(1, progress))})`,
+			<Motion
+				as="span"
+				class="pointer-events-none absolute inset-0 -z-10 origin-left transition-colors duration-300 motion-reduce:transition-none"
+				:initial="false"
+				:animate="{
+					scaleX: appearance.highlighted ? 1 : Math.max(0, Math.min(1, progress)),
 					opacity: activeCount || appearance.highlighted ? 1 : 0,
 				}"
+				:transition="{ duration: animate ? 0.3 : 0, ease: 'easeOut' }"
+				:style="{ backgroundColor: appearance.backgroundColor }"
 				aria-hidden="true"
 			/>
 			<span class="relative h-full min-w-0 flex-1 overflow-hidden">
 				<span
-					class="download-bar-summary absolute inset-0 flex items-center border-0 border-r border-solid px-3"
+					class="download-bar-summary absolute inset-0 flex items-center border-0 border-r px-3"
 					:class="appearance.borderClass"
 					:style="{ opacity: selectedJob ? 1 : 0 }"
 					:aria-hidden="!selectedJob"
@@ -246,7 +257,7 @@ defineExpose({ focus: () => trigger.value?.focus() })
 								class="absolute size-4 text-orange"
 								aria-hidden="true"
 							/>
-							<SpinnerIcon
+							<LoaderSpinnerIcon
 								v-else-if="appearance.icon === 'running'"
 								key="running"
 								class="absolute size-5 motion-safe:animate-spin"
@@ -276,60 +287,72 @@ defineExpose({ focus: () => trigger.value?.focus() })
 							</span>
 						</Transition>
 					</span>
-					<span
-						class="shrink-0 overflow-hidden whitespace-nowrap text-right tabular-nums transition-all duration-200"
-						:style="{
-							width: `${hasRate ? rateWidth : 0}px`,
-							marginLeft: `${hasRate ? 8 : 0}px`,
+					<Motion
+						as="span"
+						class="shrink-0 overflow-hidden whitespace-nowrap text-right tabular-nums"
+						:initial="false"
+						:animate="{
+							width: hasRate ? rateWidth : 0,
+							marginLeft: hasRate ? 8 : 0,
 							opacity: hasRate ? 1 : 0,
 						}"
+						:transition="resizeTransition"
 						:aria-hidden="!hasRate"
 					>
 						<span class="inline-block w-[8ch]">{{ lastRate }}</span>
-					</span>
+					</Motion>
 				</span>
 			</span>
-			<span
-				class="flex h-full shrink-0 items-center justify-center transition-all duration-200"
-				:style="{
-					paddingLeft: `${layout.controlsPadding}px`,
-					paddingRight: `${layout.controlsPadding}px`,
-				}"
+			<Motion
+				as="span"
+				class="flex h-full shrink-0 items-center justify-center"
+				:initial="false"
+				:animate="{ paddingLeft: layout.controlsPadding, paddingRight: layout.controlsPadding }"
+				:transition="resizeTransition"
 			>
 				<DownloadIcon
 					class="size-4 shrink-0"
 					:class="{ 'text-contrast': appearance.highlighted }"
 					aria-hidden="true"
 				/>
-				<span
-					class="relative h-5 shrink-0 transition-all duration-200"
-					:style="{
-						width: `${activeCount ? countWidth : 0}px`,
-						marginLeft: `${activeCount ? 4 : 0}px`,
+				<Motion
+					as="span"
+					class="relative h-5 shrink-0"
+					:initial="false"
+					:animate="{
+						width: activeCount ? countWidth : 0,
+						marginLeft: activeCount ? 4 : 0,
 						opacity: activeCount ? 1 : 0,
 					}"
+					:transition="contentTransition"
 					:aria-hidden="!activeCount"
 				>
-					<span
-						class="absolute inset-y-0 left-0 grid h-5 place-items-center overflow-hidden rounded-full border border-solid border-brand text-xs font-medium leading-4 text-brand tabular-nums transition-transform duration-150"
+					<Motion
+						as="span"
+						class="absolute inset-y-0 left-0 grid h-5 place-items-center overflow-hidden rounded-full border border-brand text-xs font-medium leading-4 text-brand tabular-nums"
 						:style="{
 							width: `${countWidth}px`,
 							backgroundColor: 'var(--color-brand-highlight)',
-							transform: `scale(${countPulse ? 1.08 : 1})`,
 						}"
+						:initial="false"
+						:animate="{ scale: countPulse ? 1.08 : 1 }"
+						:transition="resizeTransition"
 					>
 						<Transition name="download-bar-count" :css="animate">
 							<span :key="countLabel" class="col-start-1 row-start-1">{{ countLabel }}</span>
 						</Transition>
-					</span>
-				</span>
-				<span
-					class="relative h-4 shrink-0 transition-all duration-200"
-					:style="{
-						width: `${hasAttention ? 16 : 0}px`,
-						marginLeft: `${hasAttention ? 4 : 0}px`,
+					</Motion>
+				</Motion>
+				<Motion
+					as="span"
+					class="relative h-4 shrink-0"
+					:initial="false"
+					:animate="{
+						width: hasAttention ? 16 : 0,
+						marginLeft: hasAttention ? 4 : 0,
 						opacity: hasAttention ? 1 : 0,
 					}"
+					:transition="contentTransition"
 					:aria-hidden="!hasAttention"
 				>
 					<CircleAlertIcon
@@ -338,10 +361,10 @@ defineExpose({ focus: () => trigger.value?.focus() })
 						:class="{ 'pointer-events-none': !hasAttention }"
 						:aria-label="formatMessage(messages.attention)"
 					/>
-				</span>
-			</span>
+				</Motion>
+			</Motion>
 		</button>
-	</div>
+	</Motion>
 </template>
 
 <style scoped>

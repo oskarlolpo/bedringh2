@@ -29,9 +29,9 @@ import { injectDuplicateInstanceModal } from '@/features/instances/duplicate-ins
 import { toError } from '@/helpers/errors'
 import { install_duplicate_instance } from '@/helpers/install'
 import { edit, edit_icon, get_full_path } from '@/helpers/instance'
-import { FAVORITES_GROUP_ID } from '@/helpers/instance-groups'
 import type { GameInstance } from '@/helpers/types'
 import { createInstanceShortcut } from '@/helpers/utils.js'
+import { FAVORITES_GROUP_ID } from '@/platform/app-lib/instance-groups/types'
 
 const messages = defineMessages({
 	play: { id: 'app.library.instance.action.play', defaultMessage: 'Play' },

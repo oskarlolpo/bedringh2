@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router'
 import type UnknownPackWarningModal from '@/components/ui/install_flow/UnknownPackWarningModal.vue'
 import type ModpackAlreadyInstalledModal from '@/components/ui/modal/ModpackAlreadyInstalledModal.vue'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
+import { provideInstanceCreation } from '@/features/instances/instance-creation-context'
 import { trackEvent } from '@/helpers/analytics'
 import { get_search_results } from '@/helpers/cache.js'
 import { import_instance } from '@/helpers/import.js'
@@ -59,6 +60,15 @@ export function setupCreationModal(
 	provide('showImportModal', async () => {
 		await installationModal.value?.show()
 		installationModal.value?.ctx.setImportMode()
+	})
+	provideInstanceCreation({
+		showCreationModal: () => {
+			installationModal.value?.show()
+		},
+		showImportModal: async () => {
+			await installationModal.value?.show()
+			installationModal.value?.ctx.setImportMode()
+		},
 	})
 
 	async function navigateToCreatedInstance(

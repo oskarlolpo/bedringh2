@@ -87,7 +87,7 @@ function trackGalleryNavigation(item, _index, direction) {
 }
 </script>
 
-<style scoped lang="scss">
+<style scoped>
 .gallery {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));

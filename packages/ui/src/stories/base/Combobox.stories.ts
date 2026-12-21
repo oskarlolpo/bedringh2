@@ -1,7 +1,6 @@
 import {
+	BoxIcon,
 	DownloadIcon,
-	EyeIcon,
-	EyeOffIcon,
 	HeartIcon,
 	SettingsIcon,
 	ShareIcon,
@@ -11,6 +10,7 @@ import {
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import Combobox from '../../components/base/Combobox.vue'
+import ComboboxSnapshotToggle from '../../components/base/ComboboxSnapshotToggle.vue'
 
 const meta = {
 	title: 'Base/Combobox',
@@ -43,6 +43,18 @@ export const WithSelectedOption: Story = {
 	},
 }
 
+export const WithoutDropdownAnimation: Story = {
+	args: {
+		modelValue: '2',
+		options: [
+			{ value: '1', label: 'Option 1' },
+			{ value: '2', label: 'Option 2' },
+			{ value: '3', label: 'Option 3' },
+		],
+		animateDropdown: false,
+	},
+}
+
 export const Searchable: Story = {
 	args: {
 		options: [
@@ -58,6 +70,25 @@ export const Searchable: Story = {
 	},
 }
 
+export const SearchableWithMoreResults: Story = {
+	args: {
+		modelValue: 'quilt',
+		options: [
+			{ value: 'fabric', label: 'Fabric' },
+			{ value: 'forge', label: 'Forge' },
+		],
+		searchOptions: [
+			{ value: 'fabric', label: 'Fabric' },
+			{ value: 'forge', label: 'Forge' },
+			{ value: 'quilt', label: 'Quilt' },
+		],
+		searchable: true,
+		searchPlaceholder: 'Search loaders...',
+		syncWithSelection: true,
+		selectSearchTextOnFocus: true,
+	},
+}
+
 export const SearchableButtonVariant: Story = {
 	args: {
 		options: [
@@ -68,6 +99,21 @@ export const SearchableButtonVariant: Story = {
 		searchable: true,
 		searchInputVariant: 'button',
 		searchPlaceholder: 'Search projects...',
+	},
+}
+
+export const SearchableSmall: Story = {
+	args: {
+		options: [
+			{ value: '1', label: '1.21.11' },
+			{ value: '2', label: '1.21.10' },
+			{ value: '3', label: '1.20.1' },
+		],
+		searchable: true,
+		searchInputSize: 'small',
+		showSearchIcon: true,
+		showChevron: false,
+		searchPlaceholder: 'Search versions...',
 	},
 }
 
@@ -258,7 +304,7 @@ export const SearchableModpacks: Story = {
 
 export const WithDropdownFooter: StoryObj = {
 	render: () => ({
-		components: { Combobox, EyeIcon, EyeOffIcon },
+		components: { Combobox, ComboboxSnapshotToggle },
 		data: () => ({
 			selected: '1.20.4',
 			showAll: false,
@@ -289,15 +335,7 @@ export const WithDropdownFooter: StoryObj = {
 				search-placeholder="Search game versions"
 			>
 				<template #dropdown-footer>
-					<button
-						style="width: 100%; cursor: pointer; border: none; border-top: 1px solid var(--color-surface-5); background: transparent; padding: 0.75rem; text-align: center; font-size: 0.875rem; font-weight: 600; color: var(--color-secondary); transition: color 0.15s; display: flex; align-items: center; justify-content: center; gap: 0.375rem;"
-						@mousedown.prevent
-						@click="showAll = !showAll"
-					>
-						<EyeOffIcon v-if="showAll" style="width: 1rem; height: 1rem;" />
-						<EyeIcon v-else style="width: 1rem; height: 1rem;" />
-						{{ showAll ? 'Hide snapshots' : 'Show all versions' }}
-					</button>
+					<ComboboxSnapshotToggle v-model="showAll" />
 				</template>
 			</Combobox>
 		`,
@@ -349,18 +387,19 @@ export const DropdownFooterOnly: StoryObj = {
 	},
 }
 
-/** Custom `#option` + `#search-selection-affix` (idle search field overlay), with `sync-with-selection`. */
+/** Search input slots alongside custom options and an idle selection affix. */
 export const SearchableWithOptionAndSelectionAffix: StoryObj = {
 	render: () => ({
 		components: { Combobox },
+		setup: () => ({ BoxIcon }),
 		data: () => ({
-			selected: '100',
+			selected: '99',
 		}),
 		computed: {
 			options(): { value: string; label: string; tag?: 'BETA' }[] {
 				return [
-					{ value: '100', label: 'Build 100' },
-					{ value: '99', label: 'Build 99', tag: 'BETA' },
+					{ value: '100', label: '100' },
+					{ value: '99', label: '99', tag: 'BETA' },
 				]
 			},
 		},
@@ -370,9 +409,13 @@ export const SearchableWithOptionAndSelectionAffix: StoryObj = {
 				:options="options"
 				searchable
 				sync-with-selection
+				search-input-size="small"
+				:search-icon="BoxIcon"
 				placeholder="Select build"
 				search-placeholder="Search builds..."
 			>
+				<template #prefix>#</template>
+				<template #suffix><span class="pl-1">Paper</span></template>
 				<template #option="{ item, isSelected }">
 					<div class="flex w-full items-center justify-between gap-2">
 						<span

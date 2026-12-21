@@ -39,6 +39,14 @@ export async function record_ads_click() {
 	return null
 }
 
+export async function set_ads_filled() {
+	return null
+}
+
+export async function open_ads_placeholder() {
+	return null
+}
+
 export async function open_ads_link(path, origin) {
 	return null
 }

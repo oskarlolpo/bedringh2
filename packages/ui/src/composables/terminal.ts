@@ -136,6 +136,14 @@ export function useTerminal(options: UseTerminalOptions): UseTerminalReturn {
 	const scrollToBottom = () => {
 		terminal.value?.scrollToBottom()
 		isAtBottom.value = true
+
+		// dont even ask, shit is broken as hell
+		// scrollToBottom is unreliable so we have to spam it to make sure it actually goes to the bottom
+		let calls = 0
+		const interval = setInterval(() => {
+			terminal.value?.scrollToBottom()
+			if (++calls >= 10) clearInterval(interval)
+		}, 25)
 	}
 
 	const checkIfAtBottom = () => {
@@ -159,9 +167,9 @@ export function useTerminal(options: UseTerminalOptions): UseTerminalReturn {
 
 		const term = new Terminal({
 			disableStdin: true,
-			scrollback: options.scrollback ?? 2000,
+			scrollback: options.scrollback ?? Infinity,
 			convertEol: true,
-			smoothScrollDuration: 0,
+			smoothScrollDuration: 125,
 			fontFamily: 'monospace',
 			fontSize: 14,
 			lineHeight: 1.5,
@@ -179,9 +187,7 @@ export function useTerminal(options: UseTerminalOptions): UseTerminalReturn {
 		await nextTick()
 		const dims = fit.proposeDimensions()
 		if (dims && Number.isFinite(dims.cols) && Number.isFinite(dims.rows)) {
-			const cols = Math.max(1, Math.floor(dims.cols))
-			const rows = Math.max(1, Math.floor(dims.rows))
-			term.resize(cols, rows)
+			term.resize(Math.max(1, Math.floor(dims.cols)), Math.max(1, Math.floor(dims.rows)))
 		}
 
 		term.options.disableStdin = true

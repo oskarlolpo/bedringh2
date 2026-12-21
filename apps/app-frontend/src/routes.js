@@ -16,7 +16,10 @@ export default new createRouter({
 		{
 			path: '/',
 			name: 'Home',
-			component: Pages.Index,
+			component: () => import('@/features/library/pages/library-page/index.vue'),
+			meta: {
+				manualScroll: true,
+			},
 		},
 		{
 			path: '/servers/library',
@@ -67,7 +70,10 @@ export default new createRouter({
 		{
 			path: '/browse/:projectType',
 			name: 'Discover content',
-			component: Pages.Browse,
+			component: () => import('@/features/browse/pages/BrowsePage.vue'),
+			meta: {
+				saveScroll: true,
+			},
 		},
 		{
 			path: '/browse/bedrock/:projectType',
@@ -175,7 +181,7 @@ export default new createRouter({
 				{
 					path: 'worlds',
 					name: 'InstanceWorlds',
-					component: Instance.Worlds,
+					component: () => import('@/features/instances/pages/quickplay-page/index.vue'),
 				},
 				{
 					path: 'servers',
@@ -190,7 +196,10 @@ export default new createRouter({
 				{
 					path: '',
 					name: 'InstanceContent',
-					component: Instance.Content,
+					component: () => import('@/features/instances/pages/ContentPage.vue'),
+					meta: {
+						saveScroll: true,
+					},
 					async beforeEnter(to) {
 						try {
 							const instance = await getInstance(to.params.id)
@@ -209,7 +218,10 @@ export default new createRouter({
 				{
 					path: 'projects/:type',
 					name: 'InstanceContentFilter',
-					component: Instance.Content,
+					component: () => import('@/features/instances/pages/ContentPage.vue'),
+					meta: {
+						saveScroll: true,
+					},
 				},
 				{
 					path: 'files',

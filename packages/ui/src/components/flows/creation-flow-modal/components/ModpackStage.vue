@@ -13,7 +13,7 @@
 			:no-options-message="
 				searchLoading
 					? formatMessage(commonMessages.loadingLabel)
-					: formatMessage(messages.noResultsFound)
+					: formatMessage(commonMessages.noResultsFoundLabel)
 			"
 			:disable-search-filter="true"
 			@search-input="(query) => handleSearch(query)"
@@ -58,7 +58,7 @@
 <script setup lang="ts">
 import { CompassIcon, ImportIcon, RightArrowIcon } from '@modrinth/assets'
 import { commonMessages, defineMessages, useVIntl } from '@modrinth/ui'
-import { defineAsyncComponent, h, onMounted, ref, watch } from 'vue'
+import { h, markRaw, onMounted, ref, watch } from 'vue'
 
 import { Button } from '#ui/components/base/buttons'
 import { useDebugLogger } from '#ui/composables/debug-logger'
@@ -82,10 +82,6 @@ const messages = defineMessages({
 	searchModpackPlaceholder: {
 		id: 'creation-flow.modal.modpack.search.placeholder',
 		defaultMessage: 'Search for modpack',
-	},
-	noResultsFound: {
-		id: 'creation-flow.modal.modpack.search.no-results',
-		defaultMessage: 'No results found',
 	},
 	importModpack: {
 		id: 'creation-flow.modal.modpack.action.import',
@@ -140,16 +136,14 @@ const search = async (query: string) => {
 		ctx.modpackSearchOptions.value = results.hits.map((hit) => ({
 			label: hit.title,
 			value: hit.project_id,
-			icon: defineAsyncComponent(() =>
-				Promise.resolve({
-					setup: () => () =>
-						h('img', {
-							src: hit.icon_url,
-							alt: hit.title,
-							class: 'h-5 w-5 rounded',
-						}),
-				}),
-			),
+			icon: markRaw({
+				setup: () => () =>
+					h('img', {
+						src: hit.icon_url,
+						alt: hit.title,
+						class: 'h-5 w-5 rounded',
+					}),
+			}),
 		}))
 		debug('search() options set:', {
 			optionCount: ctx.modpackSearchOptions.value.length,

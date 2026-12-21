@@ -15,6 +15,22 @@ export const setMarkdownUserCountryResolver = (resolver: MarkdownUserCountryReso
 	resolveMarkdownUserCountry = resolver
 }
 
+type MarkdownIframeSourceRewriter = (url: URL) => string | null | undefined
+
+let rewriteMarkdownIframeSource: MarkdownIframeSourceRewriter = () => undefined
+
+export const setMarkdownIframeSourceRewriter = (rewriter: MarkdownIframeSourceRewriter) => {
+	rewriteMarkdownIframeSource = rewriter
+}
+
+const getIframeSource = (url: URL) => {
+	try {
+		return rewriteMarkdownIframeSource(url) ?? url.toString()
+	} catch {
+		return url.toString()
+	}
+}
+
 const shouldProxyImgur = () => {
 	try {
 		const country = resolveMarkdownUserCountry()
@@ -37,6 +53,16 @@ const getImgurProxyUrl = (value: string) => {
 	}
 }
 
+const allowedClassesByTag: Record<string, readonly string[]> = {
+	div: ['review-card-image-targets', 'review-card-image-target'],
+	a: ['review-card-image-heading'],
+	ul: ['review-card-image-list'],
+	li: ['review-card-image-entry'],
+	span: ['review-card-image-caption'],
+	p: ['review-card-image-description'],
+	img: ['review-card-gallery-image'],
+}
+
 export const configuredXss = new FilterXSS({
 	whiteList: {
 		...whiteList,
@@ -48,6 +74,7 @@ export const configuredXss = new FilterXSS({
 		h5: ['id'],
 		h6: ['id'],
 		kbd: ['id'],
+		'inline-copy-code': [],
 		input: ['checked', 'disabled', 'type'],
 		iframe: ['width', 'height', 'allowfullscreen', 'frameborder', 'start', 'end'],
 		img: [...(whiteList.img || []), 'usemap', 'style', 'align'],
@@ -98,11 +125,18 @@ export const configuredXss = new FilterXSS({
 					})
 
 					url.search = newSearchParams.toString()
-					return `${name}="${escapeAttrValue(url.toString())}"`
+					return `${name}="${escapeAttrValue(getIframeSource(url))}"`
 				}
 			} catch {
 				// ..
 			}
+		}
+
+		if (name === 'class' && allowedClassesByTag[tag]) {
+			const classes = value
+				.split(/\s+/)
+				.filter((className) => allowedClassesByTag[tag].includes(className))
+			if (classes.length) return `class="${escapeAttrValue(classes.join(' '))}"`
 		}
 
 		// For Highlight.JS
@@ -145,15 +179,14 @@ export const configuredXss = new FilterXSS({
 				const allowedHostnames = [
 					'imgur.com',
 					'i.imgur.com',
-					'cdn-raw.modrinth.com',
 					'cdn.modrinth.com',
-					'staging-cdn-raw.modrinth.com',
 					'staging-cdn.modrinth.com',
 					'github.com',
 					'raw.githubusercontent.com',
 					'user-images.githubusercontent.com',
 					'img.shields.io',
 					'i.postimg.cc',
+					'i.ibb.co',
 					'wsrv.nl',
 					'cf.way2muchnoise.eu',
 					'bstats.org',
@@ -161,6 +194,7 @@ export const configuredXss = new FilterXSS({
 					'workflow.serilum.com',
 					'modfolio.creeperkatze.dev',
 					'badges.crowdin.net',
+					'moddex.gg',
 				]
 
 				const allowedHostnameSuffixes = ['.github.io']

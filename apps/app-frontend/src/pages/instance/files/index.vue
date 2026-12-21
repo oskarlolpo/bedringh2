@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import type { EditingFile, FileItem, UploadState } from '@modrinth/ui'
-import { SpinnerIcon } from '@modrinth/assets'
+import type { FileItem, UploadState } from '@modrinth/ui'
 import {
-	Button,
 	commonMessages,
 	defineMessages,
 	FilePageLayout,
@@ -10,29 +8,18 @@ import {
 	provideFileManager,
 	ReadyTransition,
 	useDebugLogger,
+	useFileRouteState,
 	useVIntl,
 } from '@modrinth/ui'
-import { useQuery } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { invoke } from '@tauri-apps/api/core'
-import {
-	mkdir,
-	readDir,
-	readFile as readFileBytes,
-	readTextFile,
-	remove,
-	rename,
-	stat,
-	writeFile as writeFileBytes,
-	writeTextFile,
-} from '@tauri-apps/plugin-fs'
 import { computed, ref, watch } from 'vue'
 
 import { useAppEvent } from '@/composables/use-app-event'
-import { deduplicate_mods, get_full_path } from '@/helpers/instance'
+import { injectInstancePage } from '@/features/instances/instance-context'
+import { instanceKeys } from '@/features/instances/queries'
+import { get_full_path } from '@/helpers/instance'
 import { highlightInFolder } from '@/helpers/utils'
-
-import { injectInstancePage } from '../instance-context'
-import { instanceKeys } from '../query-options'
 
 const instancePage = injectInstancePage()
 const instanceId = instancePage.instanceId
@@ -42,6 +29,10 @@ const { addNotification } = injectNotificationManager()
 const debug = useDebugLogger('Files')
 
 const messages = defineMessages({
+	readOnly: {
+		id: 'instance.files.managed-content-read-only',
+		defaultMessage: 'Manage your installed content via the Content tab',
+	},
 	saveAs: {
 		id: 'instance.files.save-as',
 		defaultMessage: 'Save as...',
@@ -55,6 +46,7 @@ const messages = defineMessages({
 const instanceRootQuery = useQuery(
 	computed(() => ({
 		queryKey: instanceKeys.rootPath(instancePage.instanceId.value),
+		networkMode: 'always' as const,
 		queryFn: () => get_full_path(instancePage.instanceId.value),
 		enabled: !!instancePage.instanceId.value,
 		staleTime: Infinity,
@@ -66,58 +58,38 @@ const items = ref<FileItem[]>([])
 const firstPaintPending = ref(true)
 const loading = ref(true)
 const error = ref<Error | null>(null)
-const currentPath = ref('')
-const editingFile = ref<EditingFile | null>(null)
+const routeState = useFileRouteState()
+const currentPath = computed(() => routeState.currentPath.value.replace(/^\/+/, ''))
 
 debug('setup: start, instance.id =', instanceId.value)
 
-function resolvePath(relativePath: string): string {
-	return relativePath ? `${instanceRoot.value}/${relativePath}` : instanceRoot.value
-}
-
 async function listDirectory(dirPath: string): Promise<FileItem[]> {
-	const absPath = resolvePath(dirPath)
-	debug('listDirectory: dirPath =', dirPath, 'absPath =', absPath)
-	const entries = await readDir(absPath)
-	debug('listDirectory: got', entries.length, 'entries')
-
-	const results = await Promise.all(
-		entries.map(async (entry) => {
-			const entryAbsPath = `${absPath}/${entry.name}`
-			let metadata
-			try {
-				metadata = await stat(entryAbsPath)
-			} catch {
-				debug('listDirectory: stat failed for', entry.name, '- skipping')
-				return null
-			}
-			const item: FileItem = {
-				name: entry.name,
-				type: entry.isDirectory ? 'directory' : 'file',
-				path: dirPath ? `${dirPath}/${entry.name}` : entry.name,
-				modified: metadata.mtime ? Math.floor(metadata.mtime.getTime() / 1000) : 0,
-				created: metadata.birthtime ? Math.floor(metadata.birthtime.getTime() / 1000) : 0,
-			}
-			if (!entry.isDirectory) {
-				item.size = metadata.size
-			}
-			if (entry.isDirectory) {
-				try {
-					const children = await readDir(entryAbsPath)
-					item.count = children.length
-				} catch {
-					item.count = 0
-				}
-			}
-			return item
-		}),
-	)
-	return results.filter((item): item is FileItem => item !== null)
+	return invoke('plugin:files|file_list', { instanceId: instanceId.value, path: dirPath })
 }
+
+function isReadOnly(path: string): boolean {
+	const normalized = path.startsWith('/') ? path.slice(1) : path
+	return (
+		normalized.split('/')[0].toLowerCase() === 'mods' ||
+		items.value.some((item) => item.path === normalized && item.readOnly === true)
+	)
+}
+
+async function writeBytes(path: string, bytes: Uint8Array, createOnly = false) {
+	await invoke('plugin:files|file_write', {
+		instanceId: instanceId.value,
+		path,
+		bytes: Array.from(bytes),
+		createOnly,
+	})
+}
+
+const queryClient = useQueryClient()
 
 const directoryQuery = useQuery(
 	computed(() => ({
 		queryKey: instanceKeys.files(instancePage.instanceId.value, currentPath.value),
+		networkMode: 'always' as const,
 		queryFn: () => listDirectory(currentPath.value),
 		enabled: !!instanceRoot.value,
 		staleTime: 30_000,
@@ -147,31 +119,19 @@ firstPaintPending.value = false
 
 async function refresh() {
 	debug('refresh: called, currentPath =', currentPath.value, 'instanceRoot =', instanceRoot.value)
-	await directoryQuery.refetch()
-}
-
-function navigateTo(path: string) {
-	debug('navigateTo:', path)
-	currentPath.value = path.startsWith('/') ? path.slice(1) : path
-	refresh()
-}
-
-function startEditing(file: EditingFile) {
-	editingFile.value = file
-}
-
-function stopEditing() {
-	editingFile.value = null
+	await queryClient.invalidateQueries({ queryKey: instanceKeys.allFiles(instanceId.value) })
 }
 
 async function handleCreateItem(name: string, type: 'file' | 'directory') {
 	const targetPath = currentPath.value ? `${currentPath.value}/${name}` : name
-	const absPath = resolvePath(targetPath)
 	try {
 		if (type === 'directory') {
-			await mkdir(absPath)
+			await invoke('plugin:files|file_create_directory', {
+				instanceId: instanceId.value,
+				path: targetPath,
+			})
 		} else {
-			await writeTextFile(absPath, '')
+			await writeBytes(targetPath, new Uint8Array(), true)
 		}
 		await refresh()
 	} catch (e) {
@@ -184,12 +144,14 @@ async function handleCreateItem(name: string, type: 'file' | 'directory') {
 }
 
 async function handleRenameItem(path: string, newName: string) {
-	const oldAbs = resolvePath(path)
 	const parentDir = path.includes('/') ? path.substring(0, path.lastIndexOf('/')) : ''
 	const newPath = parentDir ? `${parentDir}/${newName}` : newName
-	const newAbs = resolvePath(newPath)
 	try {
-		await rename(oldAbs, newAbs)
+		await invoke('plugin:files|file_rename', {
+			instanceId: instanceId.value,
+			source: path,
+			destination: newPath,
+		})
 		await refresh()
 	} catch (e) {
 		addNotification({
@@ -202,7 +164,7 @@ async function handleRenameItem(path: string, newName: string) {
 
 async function handleMoveItem(source: string, destination: string) {
 	try {
-		await rename(resolvePath(source), resolvePath(destination))
+		await invoke('plugin:files|file_rename', { instanceId: instanceId.value, source, destination })
 		await refresh()
 	} catch (e) {
 		addNotification({
@@ -215,7 +177,7 @@ async function handleMoveItem(source: string, destination: string) {
 
 async function handleDeleteItem(path: string, recursive: boolean) {
 	try {
-		await remove(resolvePath(path), { recursive })
+		await invoke('plugin:files|file_delete', { instanceId: instanceId.value, path, recursive })
 		await refresh()
 	} catch (e) {
 		addNotification({
@@ -227,16 +189,23 @@ async function handleDeleteItem(path: string, recursive: boolean) {
 }
 
 async function handleReadFile(path: string): Promise<string> {
-	return await readTextFile(resolvePath(path))
+	const bytes = await invoke<number[]>('plugin:files|file_read', {
+		instanceId: instanceId.value,
+		path,
+	})
+	return new TextDecoder().decode(new Uint8Array(bytes))
 }
 
 async function handleReadFileAsBlob(path: string): Promise<Blob> {
-	const bytes = await readFileBytes(resolvePath(path))
-	return new Blob([bytes])
+	const bytes = await invoke<number[]>('plugin:files|file_read', {
+		instanceId: instanceId.value,
+		path,
+	})
+	return new Blob([new Uint8Array(bytes)])
 }
 
 async function handleWriteFile(path: string, content: string) {
-	await writeTextFile(resolvePath(path), content)
+	await writeBytes(path, new TextEncoder().encode(content))
 }
 
 async function handleDownloadFile(path: string, _fileName: string) {
@@ -272,10 +241,8 @@ async function handleUploadFiles(files: File[]) {
 		for (const file of files) {
 			uploadState.value.currentFileName = file.name
 			const buffer = await file.arrayBuffer()
-			const targetPath = resolvePath(
-				currentPath.value ? `${currentPath.value}/${file.name}` : file.name,
-			)
-			await writeFileBytes(targetPath, new Uint8Array(buffer))
+			const targetPath = currentPath.value ? `${currentPath.value}/${file.name}` : file.name
+			await writeBytes(targetPath, new Uint8Array(buffer))
 			uploadState.value.completedFiles++
 			uploadState.value.uploadedBytes += file.size
 			uploadState.value.currentFileProgress = 1
@@ -320,20 +287,21 @@ useAppEvent('instance', async (event) => {
 watch(instanceId, async () => {
 	debug('watch instance.id: changed to', instanceId.value)
 	firstPaintPending.value = true
-	currentPath.value = ''
 	await instanceRootQuery.refetch()
 	await refresh()
 })
 
 provideFileManager({
+	isReadOnly,
+	readOnlyReason: computed(() => formatMessage(messages.readOnly)),
 	items,
 	loading,
 	error,
 	currentPath,
-	navigateTo,
-	editingFile,
-	startEditing,
-	stopEditing,
+	navigateTo: routeState.navigateTo,
+	editingFile: routeState.editingFile,
+	startEditing: routeState.startEditing,
+	stopEditing: routeState.stopEditing,
 	createItem: handleCreateItem,
 	renameItem: handleRenameItem,
 	moveItem: handleMoveItem,
@@ -352,49 +320,12 @@ provideFileManager({
 	uploadingLabel: (completed: number, total: number) =>
 		formatMessage(messages.addingFiles, { completed, total }),
 })
-
-const isDeduplicating = ref(false)
-
-async function handleDeduplicate() {
-	if (isDeduplicating.value) return
-	isDeduplicating.value = true
-	try {
-		const report = await deduplicate_mods(instanceId.value)
-		const savedMb = (report.bytes_saved / (1024 * 1024)).toFixed(1)
-		addNotification({
-			type: 'success',
-			title: 'Дедупликация модов завершена',
-			text: `Проверено файлов: ${report.scanned_files}. Создано Hardlink-ссылок: ${report.hardlinks_created}. Сэкономлено: ${savedMb} МБ дискового пространства!`,
-		})
-		await refresh()
-	} catch (e) {
-		addNotification({
-			type: 'error',
-			title: 'Ошибка дедупликации',
-			text: e instanceof Error ? e.message : String(e),
-		})
-	} finally {
-		isDeduplicating.value = false
-	}
-}
 </script>
 
 <template>
 	<ReadyTransition :pending="firstPaintPending">
-		<div class="flex flex-col gap-4">
-			<div class="flex items-center justify-end">
-				<Button
-					type="outlined"
-					size="sm"
-					:disabled="isDeduplicating"
-					@click="handleDeduplicate"
-				>
-					<SpinnerIcon v-if="isDeduplicating" class="animate-spin w-4 h-4 mr-1.5" />
-					{{ isDeduplicating ? 'Оптимизация...' : 'Дедупликация модов' }}
-				</Button>
-			</div>
+		<div>
 			<FilePageLayout :show-refresh-button="true" />
 		</div>
 	</ReadyTransition>
 </template>
-

@@ -6,11 +6,9 @@ import {
 	RadioButtonCheckedIcon,
 	RadioButtonIcon,
 	RightArrowIcon,
-	SignalIcon,
 	SpinnerIcon,
 	XIcon,
 } from '@modrinth/assets'
-import { getPingLevel } from '@modrinth/utils'
 import dayjs from 'dayjs'
 import type Stripe from 'stripe'
 import { computed } from 'vue'
@@ -27,6 +25,7 @@ import ModrinthServersIcon from '../servers/ModrinthServersIcon.vue'
 import ExpandableInvoiceTotal from './ExpandableInvoiceTotal.vue'
 import FormattedPaymentMethod from './FormattedPaymentMethod.vue'
 import type { ServerBillingInterval } from './ModrinthServersPurchaseModal.vue'
+import ServersRegionPing from './ServersRegionPing.vue'
 import ServersSpecs from './ServersSpecs.vue'
 
 const { formatMessage } = useVIntl()
@@ -163,7 +162,6 @@ const title = computed(() =>
 const locationSubtitle = computed(() =>
 	overrideTitle.value ? props.region.display_name : undefined,
 )
-const pingLevel = computed(() => getPingLevel(props.ping ?? 0))
 
 const period = computed(() => {
 	if (interval.value === 'monthly') return 'month'
@@ -200,7 +198,7 @@ function setInterval(newInterval: ServerBillingInterval) {
 		>
 			<img
 				v-if="flag"
-				class="aspect-[16/10] max-w-12 w-full object-cover rounded-md border-1 border-button-border border-solid"
+				class="aspect-[16/10] max-w-12 w-full object-cover rounded-md border-[3px] border-button-border"
 				:src="flag"
 				alt=""
 				aria-hidden="true"
@@ -213,20 +211,9 @@ function setInterval(newInterval: ServerBillingInterval) {
 					<span>
 						{{ locationSubtitle }}
 					</span>
-					<span v-if="ping !== -1">•</span>
+					<span>•</span>
 				</template>
-				<template v-if="ping !== -1">
-					<SignalIcon
-						v-if="ping"
-						aria-hidden="true"
-						:style="`--_signal-${pingLevel}: ${pingLevel <= 2 ? 'var(--color-red)' : pingLevel <= 4 ? 'var(--color-orange)' : 'var(--color-green)'}`"
-						stroke-width="3px"
-						class="shrink-0"
-					/>
-					<SpinnerIcon v-else class="animate-spin" />
-					<template v-if="ping"> {{ ping }}ms </template>
-					<span v-else> Testing connection... </span>
-				</template>
+				<ServersRegionPing :ping="ping" />
 			</span>
 		</div>
 	</div>
@@ -238,7 +225,7 @@ function setInterval(newInterval: ServerBillingInterval) {
 					? 'bg-button-bg border-transparent'
 					: 'bg-transparent  border-button-border'
 			"
-			class="rounded-2xl active:scale-[0.98] transition-transform duration-100 border-2 border-solid p-4 flex items-center gap-2"
+			class="rounded-2xl active:scale-[0.98] transition-transform duration-100 border-2 p-4 flex items-center gap-2"
 			@click="setInterval('monthly')"
 		>
 			<RadioButtonCheckedIcon v-if="interval === 'monthly'" class="size-6 text-brand" />
@@ -258,7 +245,7 @@ function setInterval(newInterval: ServerBillingInterval) {
 					? 'bg-button-bg border-transparent'
 					: 'bg-transparent  border-button-border'
 			"
-			class="rounded-2xl active:scale-[0.98] transition-transform duration-100 border-2 border-solid p-4 flex items-center gap-2"
+			class="rounded-2xl active:scale-[0.98] transition-transform duration-100 border-2 p-4 flex items-center gap-2"
 			@click="setInterval('quarterly')"
 		>
 			<RadioButtonCheckedIcon v-if="interval === 'quarterly'" class="size-6 text-brand" />
@@ -349,8 +336,8 @@ function setInterval(newInterval: ServerBillingInterval) {
 			<SpinnerIcon v-if="loading" class="animate-spin relative top-0.5 mx-2" /><template v-else>{{
 				formatPrice(total, currency)
 			}}</template>
-			every {{ period }} plus applicable taxes starting today, until you cancel. You can cancel
-			anytime from your settings page.
+			every {{ period }} starting today, until you cancel. You can cancel anytime from your settings
+			page.
 		</template>
 		<br />
 		<span class="font-semibold"

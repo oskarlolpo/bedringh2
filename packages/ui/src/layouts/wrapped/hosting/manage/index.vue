@@ -2,11 +2,7 @@
 	<div
 		data-pyro-server-list-root
 		class="relative mx-auto flex w-full flex-col p-6"
-		:class="
-			serverList.length && !showEmptyState
-				? 'min-h-screen mb-6'
-				: 'min-h-[calc(100vh-14.5rem)] h-full py-0'
-		"
+		:class="!showEmptyState ? 'min-h-screen mb-6' : 'min-h-[calc(100vh-14.5rem)] h-full py-0'"
 	>
 		<ServersGuestPlanModal
 			ref="guestPlanModal"
@@ -30,7 +26,6 @@
 			:regions="regions"
 			:refresh-payment-methods="fetchPaymentData"
 			:fetch-stock="fetchStock"
-			:affiliate-code="affiliateCode"
 			plan-stage
 			@purchase-success="handlePurchaseSuccess"
 			@hide="clearPurchaseIntent"
@@ -42,7 +37,12 @@
 			:site-url="props.siteUrl"
 			:products="props.products"
 		/>
-		<ResubscribeModal ref="resubscribeModal" @resubscribe="handleResubscribeConfirm" />
+		<ResubscribeModal
+			ref="resubscribeModal"
+			:payment-methods="paymentMethods"
+			:regions="regions"
+			@resubscribe="handleResubscribeConfirm"
+		/>
 
 		<div
 			v-if="hasError"
@@ -98,7 +98,7 @@
 				v-if="!showEmptyState"
 				class="relative flex h-fit w-full flex-col mb-4 items-center justify-between md:flex-row"
 			>
-				<h1 class="w-full text-2xl m-0 font-extrabold text-contrast">
+				<h1 class="m-0 w-full text-2xl font-semibold text-contrast">
 					{{ formatMessage(messages.serversTitle) }}
 				</h1>
 				<div class="flex w-full flex-row items-center justify-end gap-2 md:mb-0">
@@ -106,15 +106,20 @@
 						id="search"
 						v-model="searchInput"
 						:icon="SearchIcon"
-						type="search"
+						type="text"
 						name="search"
 						autocomplete="off"
+						:spellcheck="false"
+						size="medium"
 						:disabled="showServersListLoading"
 						:placeholder="formatMessage(messages.searchPlaceholder, { count: filteredData.length })"
-						wrapper-class="w-full md:w-72"
+						wrapper-class="w-full md:w-72 !bg-transparent !shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
+						input-class="!text-sm"
+						clearable
+						:clear-label="formatMessage(commonMessages.clearButton)"
 					/>
-					<Button type="colored" color="brand" @click="openPurchaseModal">
-						<PlusIcon />
+					<Button type="colored" color="brand" size="lg" @click="openPurchaseModal">
+						<PlusIcon aria-hidden="true" />
 						{{ formatMessage(messages.newServerButton) }}
 					</Button>
 				</div>
@@ -179,6 +184,7 @@
 								v-for="server in ownedFilteredData.filter((s) => s.is_medal)"
 								:key="`owned-medal-${server.server_id}`"
 								v-bind="server"
+								:on-download-world="getWorldDownload(server.server_id, serverFullList)"
 								@upgrade="openMedalUpgradeModal"
 							/>
 							<ServerListing
@@ -188,7 +194,7 @@
 								:cancellation-date="serverBillingMap.get(server.server_id)?.cancellationDate"
 								:is-provisioning="serverBillingMap.get(server.server_id)?.isProvisioning"
 								:on-resubscribe="serverBillingMap.get(server.server_id)?.onResubscribe"
-								:on-download-backup="serverBillingMap.get(server.server_id)?.onDownloadBackup"
+								:on-download-world="getWorldDownload(server.server_id, serverFullList)"
 							/>
 						</TransitionGroup>
 						<div v-else class="text-secondary">
@@ -222,10 +228,6 @@
 							{{ formatMessage(messages.noSharedServersFound) }}
 						</div>
 					</section>
-
-					<div v-if="filteredData.length === 0 && !isPollingForNewServers">
-						{{ formatMessage(messages.noServersFound) }}
-					</div>
 				</div>
 			</Transition>
 		</template>
@@ -233,21 +235,23 @@
 </template>
 
 <script setup lang="ts">
-import type { Archon, Labrinth } from '@modrinth/api-client'
+import { type Archon, getApiErrorMessage, type Labrinth } from '@modrinth/api-client'
 import { HammerIcon, LoaderCircleIcon, PlusIcon, SearchIcon } from '@modrinth/assets'
 import {
 	CopyCode,
 	defineMessages,
+	hasAvailableWorldDownload,
 	injectAuth,
 	injectModrinthClient,
 	injectNotificationManager,
 	Input,
 	IntlFormatted,
+	isWithinServerResubscribeWindow,
 	ModrinthServersPurchaseModal,
 	ResubscribeModal,
 	ServerListEmpty,
 	ServersGuestPlanModal,
-	useServerBackupDownload,
+	useServerWorldDownload,
 	useVIntl,
 } from '@modrinth/ui'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
@@ -263,7 +267,9 @@ import ServersUpgradeModalWrapper from '#ui/components/billing/ServersUpgradeMod
 import type { ServerListingOwner } from '#ui/components/servers/access'
 import MedalServerListing from '#ui/components/servers/marketing/MedalServerListing.vue'
 import ServerListing from '#ui/components/servers/ServerListing.vue'
+import { serverKeys, serverListQueryOptions } from '#ui/composables/server-queries'
 import { createHostingPurchaseIntentContext, provideHostingPurchaseIntent } from '#ui/providers'
+import { commonMessages } from '#ui/utils/common-messages'
 
 const props = defineProps<{
 	stripePublishableKey: string
@@ -323,7 +329,6 @@ const messages = defineMessages({
 		id: 'servers.manage.checking-for-new-servers',
 		defaultMessage: 'Checking for new servers...',
 	},
-	noServersFound: { id: 'servers.manage.no-servers-found', defaultMessage: 'No servers found.' },
 	noOwnedServersFound: {
 		id: 'servers.manage.no-owned-servers-found',
 		defaultMessage: 'No servers you own match your search.',
@@ -412,7 +417,6 @@ const purchaseModal = ref<InstanceType<typeof ModrinthServersPurchaseModal> | nu
 type UpgradeModalRef = ComponentPublicInstance<{ open: (id?: string) => void | Promise<void> }>
 const medalUpgradeModal = ref<UpgradeModalRef | null>(null)
 const resubscribeModal = ref<InstanceType<typeof ResubscribeModal> | null>(null)
-const affiliateCode = ref<string | null>(null)
 const selectedCurrency = ref<string>('USD')
 
 const pyroProducts = computed(() => {
@@ -458,38 +462,20 @@ async function fetchPaymentData() {
 	await Promise.all([refetchCustomer(), refetchPaymentMethods()])
 }
 
-async function fetchStock(
-	region: Archon.Servers.v1.Region,
-	request: Archon.Servers.v0.StockRequest,
-): Promise<number> {
-	const result = await client.archon.servers_v0.checkStock(region.shortcode, request)
-	return result.available
+function fetchStock(memoryMb: number[]): Promise<Archon.Servers.v1.StockResponse> {
+	return client.archon.servers_v1.getStock(memoryMb)
 }
+
+const serversQueryOptions = serverListQueryOptions(client)
 
 const {
 	data: serverResponse,
 	error: fetchError,
 	isPending: serversQueryPending,
 } = useQuery({
-	queryKey: ['servers'],
+	...serversQueryOptions,
 	queryFn: async () => {
-		const response = await client.archon.servers_v0.list({ limit: 100 })
-
-		// Fetch subscriptions for medal servers
-		const hasMedalServers = response.servers.some((s) => s.is_medal)
-		if (hasMedalServers) {
-			const subscriptions = await client.labrinth.billing_internal.getSubscriptions()
-
-			// Inject medal_expires into servers
-			for (const server of response.servers) {
-				if (server.is_medal) {
-					const sub = subscriptions.find((s) => s.metadata?.id === server.server_id)
-					if (sub) {
-						server.medal_expires = dayjs(sub.created).add(5, 'days').toISOString()
-					}
-				}
-			}
-		}
+		const response = await serversQueryOptions.queryFn()
 
 		// Check if new servers appeared (stop polling)
 		if (pollingState.value.enabled) {
@@ -561,14 +547,14 @@ function sortServers(array: Archon.Servers.v0.Server[]): Archon.Servers.v0.Serve
 	})
 }
 
-// files expire 30 days after cancellation
-function filesExpired(server: Archon.Servers.v0.Server): boolean {
-	if (server.status !== 'suspended' || server.suspension_reason !== 'cancelled') return false
+function shouldShowServer(server: Archon.Servers.v0.Server): boolean {
+	if (server.status !== 'suspended' || server.suspension_reason !== 'cancelled') return true
 	const cancellationDate = serverBillingMap.value.get(server.server_id)?.cancellationDate
-	if (!cancellationDate) return false
-	const cancellation = new Date(cancellationDate)
-	const thirtyDaysLater = new Date(cancellation.getTime() + 30 * 24 * 60 * 60 * 1000)
-	return new Date() > thirtyDaysLater
+	if (!cancellationDate || !serverFullList.value) return true
+	return (
+		isWithinServerResubscribeWindow(cancellationDate) ||
+		hasAvailableWorldDownload(server.server_id, serverFullList.value)
+	)
 }
 
 function isServerOwnedByCurrentUser(server: Archon.Servers.v0.Server): boolean {
@@ -586,11 +572,13 @@ function getServerOwner(server: Archon.Servers.v0.Server): ServerListingOwner | 
 }
 
 const ownedServerList = computed<ServerWithOwner[]>(() =>
-	serverList.value.filter((server) => !filesExpired(server) && isServerOwnedByCurrentUser(server)),
+	serverList.value.filter(
+		(server) => shouldShowServer(server) && isServerOwnedByCurrentUser(server),
+	),
 )
 const sharedServerList = computed<ServerWithOwner[]>(() =>
 	serverList.value
-		.filter((server) => !filesExpired(server) && !isServerOwnedByCurrentUser(server))
+		.filter((server) => shouldShowServer(server) && !isServerOwnedByCurrentUser(server))
 		.map((server) => ({
 			...server,
 			owner: getServerOwner(server),
@@ -636,7 +624,7 @@ watch(serverResponse, (response) => {
 
 const { addNotification } = injectNotificationManager()
 const queryClient = useQueryClient()
-const { getLatestBackupDownload } = useServerBackupDownload()
+const { getWorldDownload } = useServerWorldDownload()
 
 function handlePurchaseSuccess() {
 	startNewServerPolling(serverResponse.value?.servers ?? [])
@@ -676,18 +664,15 @@ const canOpenPurchaseModal = computed(() => {
 })
 
 function handleError(err: unknown) {
-	const error = err as Error & { data?: { description?: string } }
 	addNotification({
 		title: formatMessage(messages.handleErrorTitle),
 		type: 'error',
-		text: error?.message ?? error?.data?.description ?? String(err),
+		text: getApiErrorMessage(err),
 	})
 }
 
 function formatFetchError(error: unknown) {
-	return error instanceof Error && error.message
-		? error.message
-		: formatMessage(messages.unknownError)
+	return getApiErrorMessage(error, formatMessage(messages.unknownError))
 }
 
 function handleSignIn() {
@@ -767,7 +752,7 @@ watch(
 )
 
 const { data: serverFullList } = useQuery({
-	queryKey: ['servers', 'v1'],
+	queryKey: serverKeys.listV1(),
 	queryFn: () => client.archon.servers_v1.list(),
 	enabled: loggedIn,
 })
@@ -776,7 +761,6 @@ type ServerBillingInfo = {
 	cancellationDate?: string | null
 	isProvisioning?: boolean
 	onResubscribe?: () => void
-	onDownloadBackup?: (() => void) | null
 }
 
 type ResubscribeRequest = {
@@ -793,88 +777,19 @@ function getProductFromPriceId(priceId: string | null | undefined) {
 	)
 }
 
-function getPlanName(product: Labrinth.Billing.Internal.Product | null): string {
-	if (!product) return 'Medium plan'
-	if (product.metadata.type !== 'pyro' && product.metadata.type !== 'medal') return 'Medium plan'
-
-	switch (product.metadata.ram) {
-		case 4096:
-			return 'Small plan'
-		case 6144:
-			return 'Medium plan'
-		case 8192:
-			return 'Large plan'
-		default:
-			return 'Custom plan'
-	}
-}
-
-function getRamGb(product: Labrinth.Billing.Internal.Product | null): number | undefined {
-	if (!product) return undefined
-	if (product.metadata.type !== 'pyro' && product.metadata.type !== 'medal') return undefined
-
-	return product.metadata.ram / 1024
-}
-
-function getStorageGb(product: Labrinth.Billing.Internal.Product | null): number | undefined {
-	if (!product) return undefined
-	if (product.metadata.type !== 'pyro' && product.metadata.type !== 'medal') return undefined
-
-	return product.metadata.storage / 1024
-}
-
-function getSharedCpus(product: Labrinth.Billing.Internal.Product | null): number | undefined {
-	if (!product) return undefined
-	if (product.metadata.type !== 'pyro' && product.metadata.type !== 'medal') return undefined
-
-	return product.metadata.cpu / 2
-}
-
-function getRecurringPrice(
-	product: Labrinth.Billing.Internal.Product | null,
-	interval: Labrinth.Billing.Internal.PriceDuration,
-	preferredCurrency?: string,
-): { amount: number; currencyCode: string } | null {
-	if (!product) return null
-
-	const recurringPrices = product.prices.filter((price) => price.prices.type === 'recurring')
-	const preferredPrice = preferredCurrency
-		? recurringPrices.find((price) => price.currency_code === preferredCurrency)
-		: undefined
-	const usdPrice = recurringPrices.find((price) => price.currency_code === 'USD')
-	const selectedPrice = preferredPrice ?? usdPrice ?? recurringPrices[0]
-
-	if (!selectedPrice || selectedPrice.prices.type !== 'recurring') return null
-
-	return {
-		amount: selectedPrice.prices.intervals[interval],
-		currencyCode: selectedPrice.currency_code,
-	}
-}
-
 function openResubscribeModal(
 	serverId: string,
 	subscription: Labrinth.Billing.Internal.UserSubscription,
 	charge?: Labrinth.Billing.Internal.Charge | null,
 ) {
-	const displayInterval = charge?.subscription_interval ?? subscription.interval
-	const displayPriceId = charge?.price_id ?? subscription.price_id
-	const product = getProductFromPriceId(displayPriceId)
-	const fallbackPrice = getRecurringPrice(product, displayInterval, charge?.currency_code)
-
 	resubscribeModal.value?.show({
 		subscriptionId: subscription.id,
 		wasSuspended: !!charge?.due && dayjs(charge.due).isBefore(dayjs()),
 		serverName:
 			serverList.value.find((server) => server.server_id === serverId)?.name ?? 'this server',
-		planName: getPlanName(product),
-		ramGb: getRamGb(product),
-		storageGb: getStorageGb(product),
-		sharedCpus: getSharedCpus(product),
-		priceCents: charge?.amount ?? fallbackPrice?.amount,
-		currencyCode: charge?.currency_code ?? fallbackPrice?.currencyCode,
-		interval: displayInterval,
-		nextChargeDate: charge?.due,
+		plan: getProductFromPriceId(charge?.price_id ?? subscription.price_id),
+		regionShortcode:
+			subscription.metadata?.type === 'pyro' ? subscription.metadata.region : undefined,
 	})
 }
 
@@ -928,12 +843,12 @@ const serverBillingMap = computed(() => {
 				(charge?.status === 'processing' || charge?.status === 'open'),
 		}
 
-		info.onDownloadBackup = getLatestBackupDownload(serverId, serverFullList.value)
-
 		if (charge?.status === 'cancelled') {
 			info.cancellationDate = charge.due
 
-			info.onResubscribe = () => openResubscribeModal(serverId, sub, charge)
+			if (isWithinServerResubscribeWindow(charge.due)) {
+				info.onResubscribe = () => openResubscribeModal(serverId, sub, charge)
+			}
 		}
 
 		map.set(serverId, info)

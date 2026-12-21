@@ -25,6 +25,11 @@ export class ModrinthApiError extends Error {
 	 */
 	readonly context?: string
 
+	/**
+	 * Full URL of the request that failed (if available)
+	 */
+	url?: string
+
 	constructor(message: string, data?: ApiErrorData) {
 		super(message)
 		this.name = 'ModrinthApiError'
@@ -70,14 +75,7 @@ export class ModrinthServerError extends ModrinthApiError {
 	readonly v1Error?: ModrinthErrorResponse
 
 	constructor(message: string, data?: ApiErrorData & { v1Error?: ModrinthErrorResponse }) {
-		// If we have a V1 error, format the message nicely
-		let errorMessage = message
-		if (data?.v1Error) {
-			errorMessage = `[${data.v1Error.error}] ${data.v1Error.description}`
-			if (data.v1Error.context) {
-				errorMessage = `${data.v1Error.context}: ${errorMessage}`
-			}
-		}
+		const errorMessage = data?.v1Error ? formatV1ErrorMessage(data.v1Error) : message
 
 		super(errorMessage, data)
 		this.name = 'ModrinthServerError'
@@ -97,17 +95,15 @@ export class ModrinthServerError extends ModrinthApiError {
 		context?: string,
 	): ModrinthServerError {
 		const v1Error = isModrinthErrorResponse(responseData) ? responseData : undefined
+		const isHtmlPage =
+			typeof responseData === 'string' && /<!doctype html|<html/i.test(responseData)
 
-		let message = `HTTP ${statusCode}`
-		if (v1Error) {
-			message = v1Error.description
-		} else if (typeof responseData === 'string') {
-			message = responseData
-		}
+		const message =
+			typeof responseData === 'string' && !isHtmlPage ? responseData : `HTTP ${statusCode}`
 
 		return new ModrinthServerError(message, {
 			statusCode,
-			responseData,
+			responseData: isHtmlPage ? undefined : responseData,
 			context,
 			v1Error,
 		})
@@ -139,4 +135,93 @@ export class ModrinthServerError extends ModrinthApiError {
 
 		return new ModrinthServerError(String(error), { context })
 	}
+}
+
+function formatV1ErrorMessage(error: ModrinthErrorResponse): string {
+	return readableErrorDetail(error.details) ?? error.description
+}
+
+function findModrinthErrorResponse(error: unknown): ModrinthErrorResponse | undefined {
+	if (isModrinthErrorResponse(error)) {
+		return error
+	}
+
+	if (!error || typeof error !== 'object') {
+		return undefined
+	}
+
+	const record = error as {
+		v1Error?: unknown
+		responseData?: unknown
+		data?: unknown
+	}
+
+	if (isModrinthErrorResponse(record.v1Error)) {
+		return record.v1Error
+	}
+	if (isModrinthErrorResponse(record.responseData)) {
+		return record.responseData
+	}
+	if (isModrinthErrorResponse(record.data)) {
+		return record.data
+	}
+
+	return undefined
+}
+
+export function getApiErrorMessage(error: unknown, fallback = 'Unknown error'): string {
+	const response = findModrinthErrorResponse(error)
+	if (response) {
+		const message =
+			response.error === 'internal_error'
+				? response.description.trim() || readableErrorDetail(response.details)
+				: formatV1ErrorMessage(response).trim()
+		if (message) {
+			return message
+		}
+	}
+
+	if (typeof error === 'string') {
+		const trimmed = error.trim()
+		if (trimmed) {
+			return trimmed
+		}
+	}
+
+	if (error instanceof Error) {
+		const message = error.message.trim()
+		if (message) {
+			return message
+		}
+	}
+
+	if (error && typeof error === 'object' && 'message' in error) {
+		const message = (error as { message?: unknown }).message
+		if (typeof message === 'string' && message.trim()) {
+			return message.trim()
+		}
+	}
+
+	return fallback
+}
+
+function readableErrorDetail(details: unknown): string | undefined {
+	if (typeof details === 'string') {
+		const trimmed = details.trim()
+		return trimmed || undefined
+	}
+
+	if (!Array.isArray(details)) {
+		return undefined
+	}
+
+	return details
+		.findLast((detail): detail is string => {
+			if (typeof detail !== 'string') {
+				return false
+			}
+			const trimmed = detail.trim()
+			return Boolean(trimmed)
+		})
+		?.trim()
 }

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { SmartClickable, Toggle } from '@modrinth/ui'
 import { computed, useId } from 'vue'
+
+import SmartClickable from './SmartClickable.vue'
+import Toggle from './Toggle.vue'
 
 const props = defineProps<{
 	disabled?: boolean
@@ -52,7 +54,7 @@ function toggle() {
 		<Transition name="toggle-card-content">
 			<div v-if="value && $slots.expanded" class="smart-clickable:allow-pointer-events">
 				<div>
-					<div class="border-0 border-t border-solid border-surface-4 bg-surface-2 p-4">
+					<div class="border-0 border-t border-surface-4 bg-surface-2 p-4">
 						<slot name="expanded" />
 					</div>
 				</div>
@@ -60,7 +62,7 @@ function toggle() {
 		</Transition>
 		<div
 			v-if="$slots.footer"
-			class="smart-clickable:allow-pointer-events border-0 border-t bg-surface-3 border-solid border-surface-4 px-4 py-3"
+			class="smart-clickable:allow-pointer-events border-0 border-t bg-surface-3 border-surface-4 px-4 py-3"
 		>
 			<slot name="footer" />
 		</div>

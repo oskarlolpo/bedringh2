@@ -9,7 +9,6 @@ export type { Tab as TabbedModalTab } from './TabbedModal.vue'
 export { default as TabbedModal } from './TabbedModal.vue'
 export { default as UnknownFileSandboxNotice } from './UnknownFileSandboxNotice.vue'
 export { default as UnknownFileWarningModal } from './UnknownFileWarningModal.vue'
-export { default as UploadProgressModal } from './UploadProgressModal.vue'
 export { default as UpdateAllModal } from './update-all-modal/index.vue'
 export type {
 	UpdateAllItem,

@@ -1,64 +1,86 @@
 <template>
-	<div class="flex items-center gap-1">
+	<div class="flex items-center gap-2">
 		<Button
 			v-if="showClear && hasLogs"
 			v-tooltip="clearDisabled ? clearDisabledTooltip : undefined"
 			type="quiet"
+			size="lg"
 			:disabled="clearDisabled"
 			@click="emit('clear')"
 		>
-			<XIcon />
-			Clear
+			<XIcon aria-hidden="true" />
+			{{ formatMessage(commonMessages.clearButton) }}
 		</Button>
 		<Button
 			v-if="showDelete"
 			v-tooltip="deleteDisabled ? deleteDisabledTooltip : undefined"
 			type="quiet"
+			size="lg"
 			color="red"
+			interaction="filled"
 			:disabled="deleteDisabled"
-			class="hover:!bg-red focus-visible:!bg-red hover:!text-[var(--color-accent-contrast)] focus-visible:!text-[var(--color-accent-contrast)]"
 			@click="emit('delete')"
 		>
-			<TrashIcon />
-			Delete
+			<TrashIcon aria-hidden="true" />
+			{{ formatMessage(commonMessages.deleteLabel) }}
 		</Button>
 		<Button
 			v-if="hasLogs"
-			v-tooltip="copyDisabled ? copyDisabledTooltip : (copied ? 'Скопировано в буфер обмена' : 'Копировать логи в буфер обмена')"
+			v-tooltip="shareDisabled ? shareDisabledTooltip : undefined"
 			type="quiet"
-			:disabled="copyDisabled"
-			@click="emit('copy')"
+			size="lg"
+			:disabled="shareDisabled"
+			:loading="sharing"
+			@click="emit('share')"
 		>
-			<CheckIcon v-if="copied" class="text-green" />
-			<CopyIcon v-else />
-			{{ copied ? 'Скопировано' : 'Копировать' }}
+			<SpinnerIcon v-if="sharing" class="animate-spin" aria-hidden="true" />
+			<ShareIcon v-else aria-hidden="true" />
+			{{ formatMessage(messages.share) }}
 		</Button>
-		<Button type="quiet" @click="emit('toggle-fullscreen')">
-			<ContractIcon v-if="fullscreen" />
-			<ExpandIcon v-else />
-			{{ fullscreen ? 'Collapse' : 'Expand' }}
+		<Button type="quiet" size="lg" @click="emit('toggle-fullscreen')">
+			<ContractIcon v-if="fullscreen" aria-hidden="true" />
+			<ExpandIcon v-else aria-hidden="true" />
+			{{ formatMessage(fullscreen ? messages.collapse : messages.expand) }}
 		</Button>
 	</div>
 </template>
 
 <script setup lang="ts">
 import {
-	CheckIcon,
 	ContractIcon,
-	CopyIcon,
 	ExpandIcon,
+	ShareIcon,
+	SpinnerIcon,
 	TrashIcon,
 	XIcon,
 } from '@modrinth/assets'
 
 import { Button } from '#ui/components/base/buttons'
+import { defineMessages, useVIntl } from '#ui/composables/i18n'
+import { commonMessages } from '#ui/utils/common-messages'
+
+const { formatMessage } = useVIntl()
+const messages = defineMessages({
+	share: {
+		id: 'console.actions.share',
+		defaultMessage: 'Share',
+	},
+	collapse: {
+		id: 'console.actions.collapse',
+		defaultMessage: 'Collapse',
+	},
+	expand: {
+		id: 'console.actions.expand',
+		defaultMessage: 'Expand',
+	},
+})
 
 defineProps<{
 	showClear?: boolean
 	hasLogs?: boolean
-	copied?: boolean
-	copyDisabled?: boolean
-	copyDisabledTooltip?: string
+	shareDisabled?: boolean
+	shareDisabledTooltip?: string
+	sharing?: boolean
 	fullscreen?: boolean
 	clearDisabled?: boolean
 	clearDisabledTooltip?: string
@@ -69,7 +91,7 @@ defineProps<{
 
 const emit = defineEmits<{
 	clear: []
-	copy: []
+	share: []
 	'toggle-fullscreen': []
 	delete: []
 }>()

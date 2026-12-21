@@ -308,6 +308,11 @@ export function useVIntl(): VIntlFormatters & { locale: Ref<string> } {
 		// when formatMessage is called during component render
 		void locale.value
 
+		if (!descriptor || typeof descriptor.id !== 'string') {
+			console.warn('[i18n] formatMessage called with invalid descriptor:', descriptor)
+			return ''
+		}
+
 		const key = descriptor.id
 		const translation = t(key, values ?? {})
 

@@ -25,9 +25,11 @@ export interface ContentOwner {
 export interface ContentSource {
 	project: ContentCardProject
 	link?: string | RouteLocationRaw | (() => void)
+	label?: string
 }
 
 export type ClientWarningType = 'retained' | 'depends' | 'environment'
+export type ContentWarningType = ClientWarningType | 'server-only' | 'unknown-environment'
 
 export type ContentSourceKind =
 	| 'local'
@@ -50,15 +52,36 @@ export interface EmbeddedContentMetadata {
 	icon_url?: string | null
 }
 
-export interface ContentCardTableItem {
+export type ContentSide = 'server' | 'player'
+
+export interface ContentEnabledForState {
+	server: boolean
+	player: boolean
+	locked: boolean
+	lockedTooltip?: string
+	disabledSides?: ContentSide[]
+	warningTooltip?: string | null
+	warningKind?: ContentWarningType | null
+}
+
+export interface ContentCardEmbeddedIcon {
+	queryKey: readonly unknown[]
+	queryFn: () => Promise<Blob>
+	fallbackUrl?: string | null
+}
+
+export interface ContentTableItem {
 	id: string
 	project: ContentCardProject
+	projectType?: string
 	projectLink?: string | RouteLocationRaw
 	version?: ContentCardVersion
 	versionLink?: string | RouteLocationRaw
 	owner?: ContentOwner
 	source?: ContentSource
 	external?: boolean
+	externalFile?: boolean
+	overrideFile?: boolean
 	enabled?: boolean
 	locked?: boolean
 	disabled?: boolean
@@ -69,15 +92,15 @@ export interface ContentCardTableItem {
 	installing?: boolean
 	installProgress?: number | null
 	hasUpdate?: boolean
-	isClientOnly?: boolean
 	clientWarning?: ClientWarningType | null
+	synced?: boolean
+	syncUpdatePending?: boolean
 	hideDelete?: boolean
 	hideSwitchVersion?: boolean
 	overflowOptions?: ButtonMenuOption[]
+	enabledFor?: ContentEnabledForState
+	embeddedIcon?: ContentCardEmbeddedIcon
 }
-
-export type ContentCardTableSortColumn = 'project' | 'version'
-export type ContentCardTableSortDirection = 'asc' | 'desc'
 
 export interface BulkOperationStatus {
 	message?: string
@@ -86,29 +109,49 @@ export interface BulkOperationStatus {
 	waiting?: boolean
 }
 
-/** Content item returned from the app backend API - maps to ContentCardTableItem for display */
-export interface ContentItem extends Omit<
-	ContentCardTableItem,
-	'id' | 'projectLink' | 'disabled' | 'overflowOptions'
-> {
+export type ContentType = 'mod' | 'plugin' | 'resourcepack' | 'datapack' | 'shader'
+
+export interface ContentItem {
 	id: string
+	project_type: ContentType
 	file_name: string
 	file_path?: string
 	size?: number
-	project_type: string
+	date_added?: string
+	project?: ContentCardProject
+	version?: ContentCardVersion
+	owner?: ContentOwner
+	embedded_metadata?: EmbeddedContentMetadata | null
+	embeddedIcon?: ContentCardEmbeddedIcon
+	enabled: boolean
+	locked?: boolean
 	has_update: boolean
 	update_version_id: string | null
-	date_added?: string
-	environment?: Labrinth.Projects.v3.Environment
-	pack_client_retained?: boolean
-	pack_client_depends?: boolean
 	installing?: boolean
 	installProgress?: number | null
 	source_kind?: ContentSourceKind | null
+	synced_pack?: {
+		id: string
+		instance_ids: string[]
+		update_pending: boolean
+	} | null
+	environment?: Labrinth.Projects.v3.Environment
+	pack_client_retained?: boolean
+	pack_client_depends?: boolean
 	external?: boolean
 	external_url?: string
-	embedded_metadata?: EmbeddedContentMetadata | null
+	source?: ContentSource
+	enabledFor?: ContentEnabledForState
 }
+
+export interface ContentPermissions {
+	toggle: boolean
+	remove: boolean
+	changeVersion: boolean
+	reason?: string
+}
+
+export type ContentConfirmResult = 'confirmed' | 'cancelled' | 'unhandled'
 
 export type ManagedContentProject = Pick<
 	Labrinth.Projects.v2.Project,
@@ -147,9 +190,31 @@ export type ManagedContentCardData =
 			versionNumber?: string
 			versionLink?: string | RouteLocationRaw
 			updatedAt?: string
+			canSwitchVersion?: boolean
 	  })
 	| (ManagedContentCardBase & {
 			kind: 'server' | 'shared-instance'
 			syncedAt?: number
 			updateAvailable: boolean
 	  })
+
+export interface ManagedContentUpdate {
+	currentVersionId: string | null
+	initialVersionId?: string
+	external?: boolean
+	fetchVersions: () => Promise<Labrinth.Versions.v2.Version[]>
+	install: (version: Labrinth.Versions.v2.Version) => Promise<void>
+}
+
+export interface ManagedContent {
+	card: ManagedContentCardData
+	locked: boolean
+	disabledReason?: string
+	view?: () => void
+	update?: ManagedContentUpdate
+	primaryAction?: (event?: MouseEvent) => void
+	openSettings?: () => void
+	unlink?: () => void
+	prefetchView?: () => void
+	prefetchPrimaryAction?: () => void
+}

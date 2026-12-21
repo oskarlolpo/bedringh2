@@ -1,7 +1,14 @@
-import type { AbstractModrinthClient } from '@modrinth/api-client'
+import type { AbstractModrinthClient, IconConfig } from '@modrinth/api-client'
 import type { AbstractPopupNotificationManager, AbstractWebNotificationManager } from '@modrinth/ui'
 
-import type { InstanceIconConfig } from '@/helpers/types'
+import { provideDebugInfoExports } from '@/features/debug-info/context'
+import { createDebugInfoExports } from '@/features/debug-info/debug-info-exports'
+import {
+	createManagedContentModalMemory,
+	provideManagedContentModalMemory,
+} from '@/features/instances/content/managed-content-modal-memory'
+import { setupInstanceActionsProvider } from '@/features/instances/instance-actions/context'
+import { setupSharedInstanceActionsProvider } from '@/features/library/shared-instances/setup-shared-instance-actions'
 
 import type { AppEvents } from './app-events'
 import { setupOnboardingChecklistProvider } from './onboarding-checklist'
@@ -18,22 +25,23 @@ export function setupProviders(
 	notificationManager: AbstractWebNotificationManager,
 	_popupNotificationManager: AbstractPopupNotificationManager,
 	appEvents: AppEvents,
-	getGeneratedIconConfig?: (iconPath: string) => InstanceIconConfig | null,
+	getGeneratedIconConfig?: (iconPath: string) => IconConfig | null,
 ) {
 	setupUserCountryProvider(client)
-	setupTagsProvider(notificationManager)
+	const tags = setupTagsProvider(notificationManager)
 	setupFileDropProvider()
 	setupFilePickerProvider()
 	setupImageViewerEditorProvider()
 	setupInstanceImportProvider(notificationManager)
 	const onboardingChecklist = setupOnboardingChecklistProvider(appEvents)
+	setupInstanceActionsProvider()
+	setupSharedInstanceActionsProvider()
+	provideDebugInfoExports(createDebugInfoExports())
+	provideManagedContentModalMemory(createManagedContentModalMemory())
 
 	return {
-		...setupCreationModal(
-			notificationManager,
-			_popupNotificationManager,
-			getGeneratedIconConfig,
-		),
+		...setupCreationModal(notificationManager, getGeneratedIconConfig),
 		onboardingChecklist,
+		tags,
 	}
 }

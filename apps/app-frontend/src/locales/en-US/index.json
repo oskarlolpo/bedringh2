@@ -1242,10 +1242,10 @@
     "message": "Vanilla"
   },
   "app.instance.worlds.no-worlds-description": {
-    "message": "Add a server or browse to get started"
+    "message": "Singleplayer worlds you create in this instance will appear here."
   },
   "app.instance.worlds.no-worlds-heading": {
-    "message": "No servers or worlds added"
+    "message": "No worlds yet"
   },
   "app.instance.worlds.refreshing": {
     "message": "Refreshing..."
@@ -1275,7 +1275,7 @@
     "message": "Removing {name}"
   },
   "app.instance.worlds.search-worlds-placeholder": {
-    "message": "Search {count} worlds..."
+    "message": "Search {count, number} worlds..."
   },
   "app.java-detection.cancel": {
     "message": "Cancel"
@@ -1698,7 +1698,7 @@
     "message": "Unpublishing and leaving shared instances"
   },
   "app.library.unpublish-and-leave-shared-instances.modal.header": {
-    "message": "Unpublish and leave {count} shared instances"
+    "message": "{count, plural, one {Unpublish and leave # shared instance} other {Unpublish and leave # shared instances}}"
   },
   "app.library.unpublish-shared-instance.modal.admonition-body": {
     "message": "{count, plural, one {This deletes the shared instance from Modrinth's servers. People using it in the Modrinth App will stop receiving updates, and it will be removed from your library.} other {This deletes these shared instances from Modrinth's servers. People using them in the Modrinth App will stop receiving updates, and they will be removed from your library.}}"
@@ -3681,7 +3681,7 @@
     "message": "Choose a sync source before editing this setting."
   },
   "app.settings.synced-options.game-settings": {
-    "message": "Sync game options"
+    "message": "Sync game settings"
   },
   "app.settings.synced-options.game-settings.button": {
     "message": "Edit game settings"
@@ -3696,7 +3696,7 @@
     "message": "Settings added by mods will appear here after Modrinth finds them in one of your instances."
   },
   "app.settings.synced-options.game-settings.description": {
-    "message": "Use the same game options across your instances."
+    "message": "Use the same game settings across your instances."
   },
   "app.settings.synced-options.game-settings.disable-all": {
     "message": "Unsync all"
@@ -4515,7 +4515,7 @@
     "message": "Send friend request"
   },
   "friends.add-friend.title": {
-    "message": "Adding a friend"
+    "message": "Add a friend"
   },
   "friends.add-friend.username.description": {
     "message": "It may be different from their Minecraft username!"
@@ -4548,7 +4548,7 @@
     "message": "Friends"
   },
   "friends.heading.active": {
-    "message": "Active"
+    "message": "Playing"
   },
   "friends.heading.offline": {
     "message": "Offline"
@@ -4557,7 +4557,7 @@
     "message": "Online"
   },
   "friends.heading.pending": {
-    "message": "Pending"
+    "message": "Sent"
   },
   "friends.no-friends-match": {
     "message": "No friends matching ''{query}''"
@@ -5151,7 +5151,7 @@
     "message": "Game settings syncing is turned off in app settings."
   },
   "instance.settings.tabs.synced-options.heading": {
-    "message": "Synced settings"
+    "message": "Syncing settings"
   },
   "instance.settings.tabs.synced-options.hotbars-conflict.backup-description": {
     "message": "The version being replaced will be backed up before anything changes."
@@ -5764,5 +5764,302 @@
   },
   "settings.sidebar.label.klauncher": {
     "message": "KLauncher"
+  },
+  "app.browse.breadcrumb.hosting": {
+    "message": "Hosting"
+  },
+  "app.download-manager.open-in-folder-label": {
+    "message": "Open in folder: {title}"
+  },
+  "app.download-manager.open-instance-label": {
+    "message": "Open instance: {title}"
+  },
+  "app.features-settings.show-quickplay-tab.title": {
+    "message": "Show Quickplay tab in instances"
+  },
+  "app.instance.tab.quickplay": {
+    "message": "Quickplay"
+  },
+  "app.instance.worlds.no-servers-description": {
+    "message": "Add a server by its address or browse servers to get started."
+  },
+  "app.instance.worlds.no-servers-heading": {
+    "message": "No servers added"
+  },
+  "app.instance.worlds.search-servers-label": {
+    "message": "Search servers"
+  },
+  "app.instance.worlds.search-servers-placeholder": {
+    "message": "Search {count, number} servers..."
+  },
+  "app.instance.worlds.search-worlds-label": {
+    "message": "Search worlds"
+  },
+  "app.instance.worlds.tab.worlds": {
+    "message": "Worlds"
+  },
+  "app.instance.worlds.tabs-label": {
+    "message": "Quickplay types"
+  },
+  "app.library.drag.already-in-group": {
+    "message": "Already in this group"
+  },
+  "app.library.drag.duplicate-into-group": {
+    "message": "{count, plural, one {Duplicate into group} other {Duplicate # instances to group}}"
+  },
+  "app.library.drag.duplicate-to-group": {
+    "message": "Duplicate to group"
+  },
+  "app.library.empty.available.description": {
+    "message": "Any shared instances that aren't installed on this device will appear here."
+  },
+  "app.library.empty.available.heading": {
+    "message": "No shared instances available"
+  },
+  "app.library.empty.description": {
+    "message": "Create an instance to start playing."
+  },
+  "app.library.empty.heading": {
+    "message": "No instances yet"
+  },
+  "app.library.group.instance.add-with-name": {
+    "message": "Add {name}"
+  },
+  "app.library.group.instances-modal.title-ungrouped": {
+    "message": "Add instances to \"Ungrouped\""
+  },
+  "app.library.instance.pending-install": {
+    "message": "Pending install"
+  },
+  "app.library.search.instances-placeholder": {
+    "message": "Search {count, plural, one {# instance} other {# instances}}..."
+  },
+  "app.library.search.label": {
+    "message": "Search instances"
+  },
+  "app.library.tabs.cloud": {
+    "message": "Cloud"
+  },
+  "app.library.tabs.label": {
+    "message": "Library sections"
+  },
+  "app.modal.install-to-play.install-and-review-next": {
+    "message": "Install & review next"
+  },
+  "app.modal.install-to-play.queue-header": {
+    "message": "Install to play ({current} of {total})"
+  },
+  "app.modal.install-to-play.skip-button": {
+    "message": "Skip"
+  },
+  "app.screenshots.search.label": {
+    "message": "Search screenshots"
+  },
+  "app.screenshots.search.placeholder": {
+    "message": "Search {count, plural, one {# screenshot} other {# screenshots}}..."
+  },
+  "app.screenshots.sort.date": {
+    "message": "Date taken"
+  },
+  "app.skins.drop-to-add": {
+    "message": "Drop a skin file to add it"
+  },
+  "app.skins.search-placeholder": {
+    "message": "Search skins"
+  },
+  "friends.add-friend.description": {
+    "message": "See when your friends are online and what they're playing."
+  },
+  "friends.add-friend.heading": {
+    "message": "Keep up with your friends"
+  },
+  "friends.add-friend.helper": {
+    "message": "Search for their Modrinth username, which may be different from their Minecraft one."
+  },
+  "friends.add-friend.inline.no-results": {
+    "message": "No users found"
+  },
+  "friends.add-friend.inline.placeholder": {
+    "message": "Modrinth username"
+  },
+  "friends.add-friend.inline.remove-user": {
+    "message": "Remove {username}"
+  },
+  "friends.add-friend.inline.send": {
+    "message": "Send friend {count, plural, one {request} other {requests}}"
+  },
+  "friends.add-friend.inline.send-short": {
+    "message": "Send"
+  },
+  "friends.friend.ignore-request": {
+    "message": "Ignore"
+  },
+  "friends.friend.request-received": {
+    "message": "Wants to be friends"
+  },
+  "friends.friend.status.last-online": {
+    "message": "Last online {time}"
+  },
+  "friends.friend.status.offline": {
+    "message": "Offline"
+  },
+  "friends.friend.status.online": {
+    "message": "Online"
+  },
+  "friends.friend.status.playing": {
+    "message": "Playing {instance}"
+  },
+  "friends.heading.requests": {
+    "message": "Requests"
+  },
+  "friends.profile-card.friends-since": {
+    "message": "Friends since {date}"
+  },
+  "friends.profile-card.joined": {
+    "message": "Joined Modrinth {date}"
+  },
+  "friends.profile-card.label": {
+    "message": "{username}'s profile"
+  },
+  "instance.header-badge.locked": {
+    "message": "Locked"
+  },
+  "instance.header-badge.locked-label": {
+    "message": "Locked instance information"
+  },
+  "instance.header-badge.shared": {
+    "message": "Shared"
+  },
+  "instance.header-badge.shared-label": {
+    "message": "Shared instance information"
+  },
+  "instance.metadata.loader-tooltip": {
+    "message": "Mod loader and Minecraft version"
+  },
+  "instance.metadata.playtime-tooltip": {
+    "message": "Total playtime"
+  },
+  "instance.settings.tabs.behavior.quickplay": {
+    "message": "Show Quickplay tab"
+  },
+  "instance.settings.tabs.synced-options.list.command-history": {
+    "message": "command history"
+  },
+  "instance.settings.tabs.synced-options.list.creative-hotbars": {
+    "message": "saved creative hotbars"
+  },
+  "instance.settings.tabs.synced-options.list.data-packs": {
+    "message": "data packs"
+  },
+  "instance.settings.tabs.synced-options.list.game-settings": {
+    "message": "game settings"
+  },
+  "instance.settings.tabs.synced-options.list.multiplayer-servers": {
+    "message": "multiplayer servers"
+  },
+  "instance.settings.tabs.synced-options.list.resource-packs": {
+    "message": "resource packs"
+  },
+  "instance.settings.tabs.synced-options.resync.button": {
+    "message": "Resync"
+  },
+  "instance.settings.tabs.synced-options.resync.title": {
+    "message": "Resync this instance?"
+  },
+  "instance.settings.tabs.synced-options.resync.warning-body": {
+    "message": "It will go back to using your synced {list}, and any changes made in this instance since it stopped syncing will be overwritten."
+  },
+  "instance.settings.tabs.synced-options.resync.warning-header": {
+    "message": "This instance's synced data will be replaced"
+  },
+  "instance.settings.tabs.synced-options.sync-command-history": {
+    "message": "Sync command history"
+  },
+  "instance.settings.tabs.synced-options.sync-command-history.description": {
+    "message": "Use your synced command history in this instance."
+  },
+  "instance.settings.tabs.synced-options.sync-creative-hotbars": {
+    "message": "Sync saved creative hotbars"
+  },
+  "instance.settings.tabs.synced-options.sync-creative-hotbars.description": {
+    "message": "Use your synced creative hotbars in this instance."
+  },
+  "instance.settings.tabs.synced-options.sync-data-packs": {
+    "message": "Sync data packs"
+  },
+  "instance.settings.tabs.synced-options.sync-data-packs.description": {
+    "message": "Use your synced data packs in this instance."
+  },
+  "instance.settings.tabs.synced-options.sync-game-settings": {
+    "message": "Sync game settings"
+  },
+  "instance.settings.tabs.synced-options.sync-game-settings.description": {
+    "message": "Use the synced options.txt for this instance."
+  },
+  "instance.settings.tabs.synced-options.sync-multiplayer-servers": {
+    "message": "Sync multiplayer servers"
+  },
+  "instance.settings.tabs.synced-options.sync-multiplayer-servers.description": {
+    "message": "Use your synced server list in this instance."
+  },
+  "instance.settings.tabs.synced-options.sync-resource-packs": {
+    "message": "Sync resource packs"
+  },
+  "instance.settings.tabs.synced-options.sync-resource-packs.description": {
+    "message": "Use your synced resource packs in this instance."
+  },
+  "instance.settings.tabs.synced-options.syncing-off-in-app": {
+    "message": "Syncing is turned off in your app settings."
+  },
+  "instance.settings.tabs.troubleshooting.content-list.copy": {
+    "message": "Copy content list"
+  },
+  "instance.settings.tabs.troubleshooting.content-list.description": {
+    "message": "Copy a link listing everything installed in this instance, handy when asking for help."
+  },
+  "instance.settings.tabs.troubleshooting.content-list.file-names": {
+    "message": "File names"
+  },
+  "instance.settings.tabs.troubleshooting.content-list.link-copied.title": {
+    "message": "Content list link copied"
+  },
+  "instance.settings.tabs.troubleshooting.content-list.markdown-links": {
+    "message": "Markdown links"
+  },
+  "instance.settings.tabs.troubleshooting.content-list.more-options": {
+    "message": "More list formats"
+  },
+  "instance.settings.tabs.troubleshooting.content-list.project-links": {
+    "message": "Project links"
+  },
+  "instance.settings.tabs.troubleshooting.content-list.project-names": {
+    "message": "Project names"
+  },
+  "instance.settings.tabs.troubleshooting.content-list.text-copied.text": {
+    "message": "Couldn't create a link, so the list was copied as text instead."
+  },
+  "instance.settings.tabs.troubleshooting.content-list.text-copied.title": {
+    "message": "Content list copied"
+  },
+  "instance.settings.tabs.troubleshooting.content-list.title": {
+    "message": "Content list"
+  },
+  "instance.settings.tabs.troubleshooting.debug-info.description": {
+    "message": "Export this instance's logs and diagnostic data to a ZIP file to share."
+  },
+  "instance.worlds.desync-server.keep-elsewhere": {
+    "message": "Keep in other instances"
+  },
+  "instance.worlds.desync-server.remove-elsewhere": {
+    "message": "Remove from other instances"
+  },
+  "project.creators.card.organization": {
+    "message": "Organization"
+  },
+  "project.creators.card.organization-label": {
+    "message": "{name} organization"
+  },
+  "project.creators.card.view-organization": {
+    "message": "View organization"
   }
 }

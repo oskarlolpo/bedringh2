@@ -4,6 +4,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 
 import { Button } from '#ui/components/base/buttons'
 
+import { dismissTooltip } from '../../providers/tooltip'
+
 const PANEL_VIEWPORT_MARGIN = 8
 
 const props = withDefaults(
@@ -152,6 +154,7 @@ function focusPanelContent() {
 async function open() {
 	if (props.disabled || isOpen.value) return
 
+	dismissTooltip()
 	isOpen.value = true
 	emit('open')
 
@@ -274,7 +277,7 @@ defineExpose({
 				<div
 					v-if="isOpen"
 					ref="panelRef"
-					class="fixed z-[9995] w-fit rounded-[14px] border border-surface-5 bg-surface-3 border-solid border-px p-3 shadow-2xl"
+					class="fixed z-[9995] w-fit rounded-[14px] border border-surface-5 bg-surface-3 p-3 shadow-2xl"
 					:class="panelClass"
 					:style="[panelStyle, { transformOrigin }]"
 					role="dialog"

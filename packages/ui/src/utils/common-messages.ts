@@ -8,10 +8,6 @@ export const commonMessages = defineMessages({
 		id: 'button.accept',
 		defaultMessage: 'Accept',
 	},
-	affiliateLinksButton: {
-		id: 'button.affiliate-links',
-		defaultMessage: 'Affiliate links',
-	},
 	analyticsButton: {
 		id: 'button.analytics',
 		defaultMessage: 'Analytics',
@@ -72,6 +68,10 @@ export const commonMessages = defineMessages({
 		id: 'label.confirm-password',
 		defaultMessage: 'Confirm password',
 	},
+	confirmButton: {
+		id: 'button.confirm',
+		defaultMessage: 'Confirm',
+	},
 	continueButton: {
 		id: 'button.continue',
 		defaultMessage: 'Continue',
@@ -123,6 +123,10 @@ export const commonMessages = defineMessages({
 	downloadButton: {
 		id: 'button.download',
 		defaultMessage: 'Download',
+	},
+	downloadFilesButton: {
+		id: 'button.download-files',
+		defaultMessage: 'Download files',
 	},
 	downloadingButton: {
 		id: 'button.downloading',
@@ -404,6 +408,10 @@ export const commonMessages = defineMessages({
 		id: 'input.search-version.placeholder',
 		defaultMessage: 'Search version...',
 	},
+	searchVersionsCountPlaceholder: {
+		id: 'project.versions.search-placeholder',
+		defaultMessage: 'Search {count, number} versions...',
+	},
 	unknownLabel: {
 		id: 'label.unknown',
 		defaultMessage: 'Unknown',
@@ -454,7 +462,7 @@ export const commonMessages = defineMessages({
 	},
 	hideInstalledContentLabel: {
 		id: 'label.hide-installed-content',
-		defaultMessage: 'Hide content already installed',
+		defaultMessage: 'Hide already installed',
 	},
 	hideSelectedContentLabel: {
 		id: 'label.hide-selected-content',
@@ -478,25 +486,26 @@ export const commonMessages = defineMessages({
 	},
 	reinstallModpackButton: {
 		id: 'button.reinstall-modpack',
-		defaultMessage: 'Re-install modpack',
+		defaultMessage: 'Reinstall modpack',
 	},
 	resetServerButton: {
 		id: 'button.reset-server',
 		defaultMessage: 'Reset server',
 	},
 	clientOnlyWarning: {
-		id: 'label.client-only-warning',
-		defaultMessage: 'This is a client-side mod and may cause issues when starting your server',
+		id: 'label.client-only-mod-on-server-warning',
+		defaultMessage:
+			'This client-only mod is installed on the server and may prevent the server from starting.',
 	},
 	clientRetainedWarning: {
-		id: 'label.client-retained-warning',
+		id: 'label.client-only-dependency-on-server-warning',
 		defaultMessage:
-			'This is a client-side mod that was installed as a dependency and may cause issues when starting your server',
+			'This client-only mod was installed on the server as a dependency and may prevent the server from starting.',
 	},
 	clientDependsWarning: {
-		id: 'label.client-depends-warning',
+		id: 'label.requires-client-only-dependency-warning',
 		defaultMessage:
-			'This mod depends on a client-side mod and may cause issues when starting your server',
+			'This mod requires a client-only dependency and may prevent the server from starting.',
 	},
 	selectAllLabel: {
 		id: 'label.select-all',
@@ -702,6 +711,148 @@ export const commonMessages = defineMessages({
 		id: 'project.recent-plays.tooltip',
 		defaultMessage:
 			'{count} {countPlural, plural, one {recent play} other {recent plays}} from Modrinth in the past 2 weeks',
+	},
+	addButton: {
+		id: 'button.add',
+		defaultMessage: 'Add',
+	},
+	addFilterButton: {
+		id: 'button.add-filter',
+		defaultMessage: 'Add filter',
+	},
+	clearAllButton: {
+		id: 'button.clear-all',
+		defaultMessage: 'Clear all',
+	},
+	newInstanceButton: {
+		id: 'button.new-instance',
+		defaultMessage: 'New instance',
+	},
+	showLessButton: {
+		id: 'button.show-less',
+		defaultMessage: 'Less',
+	},
+	showMoreCountButton: {
+		id: 'button.show-more-count',
+		defaultMessage: '{count} more',
+	},
+	switchAccountButton: {
+		id: 'button.switch-account',
+		defaultMessage: 'Switch account',
+	},
+	uploadFilesButton: {
+		id: 'button.upload-files',
+		defaultMessage: 'Upload files',
+	},
+	versionNumberLabel: {
+		id: 'label.version-number',
+		defaultMessage: 'Version number',
+	},
+	failedToLoadChangelogLabel: {
+		id: 'label.failed-to-load-changelog',
+		defaultMessage: 'Failed to load changelog',
+	},
+	failedToLoadVersionsLabel: {
+		id: 'label.failed-to-load-versions',
+		defaultMessage: 'Failed to load versions',
+	},
+	itemCountLabel: {
+		id: 'label.item-count',
+		defaultMessage: '{count, plural, one {# item} other {# items}}',
+	},
+	nameLabel: {
+		id: 'label.name',
+		defaultMessage: 'Name',
+	},
+	noResultsFoundLabel: {
+		id: 'label.no-results-found',
+		defaultMessage: 'No results found',
+	},
+	noVersionsAvailableLabel: {
+		id: 'label.no-versions-available',
+		defaultMessage: 'No versions available',
+	},
+	noVersionsFoundLabel: {
+		id: 'label.no-versions-found',
+		defaultMessage: 'No versions found',
+	},
+	refreshingLabel: {
+		id: 'label.refreshing',
+		defaultMessage: 'Refreshing...',
+	},
+	searchingLabel: {
+		id: 'label.searching',
+		defaultMessage: 'Searching...',
+	},
+	searchGameVersionPlaceholder: {
+		id: 'input.search-game-version.placeholder',
+		defaultMessage: 'Search game version...',
+	},
+})
+
+export const groupingMessages = defineMessages({
+	group: {
+		id: 'grouping.group',
+		defaultMessage: 'Group',
+	},
+	newGroup: {
+		id: 'grouping.new-group',
+		defaultMessage: 'New group',
+	},
+	defaultName: {
+		id: 'grouping.default-name',
+		defaultMessage: 'Group {number}',
+	},
+	ungrouped: {
+		id: 'grouping.ungrouped',
+		defaultMessage: 'Ungrouped',
+	},
+	ungroup: {
+		id: 'grouping.ungroup',
+		defaultMessage: 'Ungroup',
+	},
+	noGrouping: {
+		id: 'grouping.none',
+		defaultMessage: 'No grouping',
+	},
+	deleteGroup: {
+		id: 'grouping.delete',
+		defaultMessage: 'Delete group',
+	},
+	moveGroupUp: {
+		id: 'grouping.move-up',
+		defaultMessage: 'Move group up',
+	},
+	moveGroupDown: {
+		id: 'grouping.move-down',
+		defaultMessage: 'Move group down',
+	},
+	collapseGroup: {
+		id: 'grouping.collapse',
+		defaultMessage: 'Collapse group',
+	},
+	expandGroup: {
+		id: 'grouping.expand',
+		defaultMessage: 'Expand group',
+	},
+})
+
+export const durationMessages = defineMessages({
+	seconds: {
+		id: 'duration.seconds',
+		defaultMessage: '{count, plural, one {# second} other {# seconds}}',
+	},
+	minutes: {
+		id: 'duration.minutes',
+		defaultMessage: '{count, plural, one {# minute} other {# minutes}}',
+	},
+	hours: {
+		id: 'duration.hours',
+		defaultMessage: '{count, plural, one {# hour} other {# hours}}',
+	},
+	days: {
+		id: 'duration.days',
+		defaultMessage: '{count, plural, one {# day} other {# days}}',
 	},
 })
 
@@ -1240,10 +1391,6 @@ export const disclosureAiUsageMessages = defineMessages({
 		id: 'project.settings.disclosures.ai.types-text',
 		defaultMessage: 'Text',
 	},
-	functionality: {
-		id: 'project.settings.disclosures.ai.types-functionality',
-		defaultMessage: 'Functionality',
-	},
 })
 
 export const disclosureTelemetryConsentMessages = defineMessages({
@@ -1441,6 +1588,22 @@ export const projectCompatibilityMessages = defineMessages({
 	environments: {
 		id: `project.about.compatibility.environments`,
 		defaultMessage: 'Supported environments',
+	},
+	gameVersions: {
+		id: `project.about.compatibility.game-versions`,
+		defaultMessage: 'Game versions',
+	},
+	loaders: {
+		id: `project.about.compatibility.loaders`,
+		defaultMessage: 'Loaders',
+	},
+	environmentsTitle: {
+		id: `project.about.compatibility.environments-title`,
+		defaultMessage: 'Environments',
+	},
+	noModLoader: {
+		id: `project.about.compatibility.no-mod-loader`,
+		defaultMessage: 'No mod loader',
 	},
 })
 

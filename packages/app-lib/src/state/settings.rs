@@ -38,6 +38,7 @@ pub struct Settings {
     pub friends_online_collapsed: bool,
     pub friends_offline_collapsed: bool,
     pub friends_pending_collapsed: bool,
+    pub friends_requests_collapsed: bool,
     pub refocus_on_game_close: bool,
     pub compact_instance_cards: bool,
     pub show_play_time: bool,
@@ -134,6 +135,7 @@ impl Settings {
                 advanced_filters_collapsed, dismissed_photosensitivity_filter_warning,
                 friends_active_collapsed, friends_online_collapsed,
                 friends_offline_collapsed, friends_pending_collapsed,
+                friends_requests_collapsed,
                 refocus_on_game_close, compact_instance_cards, show_play_time,
                 warn_on_unknown_modpacks, skip_non_essential_warnings,
                 version
@@ -217,6 +219,7 @@ impl Settings {
             friends_online_collapsed: res.try_get::<i64, _>("friends_online_collapsed").unwrap_or(0) == 1,
             friends_offline_collapsed: res.try_get::<i64, _>("friends_offline_collapsed").unwrap_or(1) == 1,
             friends_pending_collapsed: res.try_get::<i64, _>("friends_pending_collapsed").unwrap_or(1) == 1,
+            friends_requests_collapsed: res.try_get::<i64, _>("friends_requests_collapsed").unwrap_or(0) == 1,
             refocus_on_game_close: res.try_get::<i64, _>("refocus_on_game_close").unwrap_or(0) == 1,
             compact_instance_cards: res.try_get::<i64, _>("compact_instance_cards").unwrap_or(0) == 1,
             show_play_time: res.try_get::<i64, _>("show_play_time").unwrap_or(1) == 1,
@@ -309,7 +312,8 @@ impl Settings {
 
                 version = $53,
                 sandbox = jsonb($54),
-                app_zoom = $55
+                app_zoom = $55,
+                friends_requests_collapsed = $56
             ",
         )
         .bind(max_concurrent_writes)
@@ -367,6 +371,7 @@ impl Settings {
         .bind(version)
         .bind(sandbox)
         .bind(app_zoom)
+        .bind(self.friends_requests_collapsed)
         .execute(exec)
         .await?;
 
@@ -396,6 +401,7 @@ impl Settings {
             ("friends_online_collapsed", "FALSE"),
             ("friends_offline_collapsed", "TRUE"),
             ("friends_pending_collapsed", "TRUE"),
+            ("friends_requests_collapsed", "FALSE"),
             ("refocus_on_game_close", "FALSE"),
             ("compact_instance_cards", "FALSE"),
             ("show_play_time", "TRUE"),

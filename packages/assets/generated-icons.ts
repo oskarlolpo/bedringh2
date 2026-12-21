@@ -3,6 +3,70 @@
 
 import type { FunctionalComponent, SVGAttributes } from 'vue'
 
+import _AppWindowIcon from './icons/app-window.svg?component'
+import _ArrowUpNarrowWideIcon from './icons/arrow-up-narrow-wide.svg?component'
+import _AtSignIcon from './icons/at-sign.svg?component'
+import _CameraIcon from './icons/camera.svg?component'
+import _ClipboardListIcon from './icons/clipboard-list.svg?component'
+import _CloudAlertIcon from './icons/cloud-alert.svg?component'
+import _CodeXmlIcon from './icons/code-xml.svg?component'
+import _FileQuestionMarkIcon from './icons/file-question-mark.svg?component'
+import _FootprintsIcon from './icons/footprints.svg?component'
+import _FunnelPlusIcon from './icons/funnel-plus.svg?component'
+import _GavelIcon from './icons/gavel.svg?component'
+import _HandCoinsIcon from './icons/hand-coins.svg?component'
+import _HourglassIcon from './icons/hourglass.svg?component'
+import _ImageOffIcon from './icons/image-off.svg?component'
+import _ListTreeIcon from './icons/list-tree.svg?component'
+import _PartyPopperIcon from './icons/party-popper.svg?component'
+import _RouteOffIcon from './icons/route-off.svg?component'
+import _ScanSearchIcon from './icons/scan-search.svg?component'
+import _SearchXIcon from './icons/search-x.svg?component'
+import _ServerCrashIcon from './icons/server-crash.svg?component'
+import _SlidersVerticalIcon from './icons/sliders-vertical.svg?component'
+import _SquareTextIcon from './icons/square-text.svg?component'
+import _TimerOffIcon from './icons/timer-off.svg?component'
+import _UserMinusIcon from './icons/user-minus.svg?component'
+import _AnvilIcon from './icons/anvil.svg?component'
+import _ArrowBigUpIcon from './icons/arrow-big-up.svg?component'
+import _ArrowRightToLineIcon from './icons/arrow-right-to-line.svg?component'
+import _BrainCircuitIcon from './icons/brain-circuit.svg?component'
+import _BrainCogIcon from './icons/brain-cog.svg?component'
+import _CalendarClockIcon from './icons/calendar-clock.svg?component'
+import _ChevronsDownUpIcon from './icons/chevrons-down-up.svg?component'
+import _ChevronsUpDownIcon from './icons/chevrons-up-down.svg?component'
+import _CircleDotIcon from './icons/circle-dot.svg?component'
+import _FileExclamationPointIcon from './icons/file-exclamation-point.svg?component'
+import _FileScanIcon from './icons/file-scan.svg?component'
+import _GitCommitHorizontalIcon from './icons/git-commit-horizontal.svg?component'
+import _LayoutPanelLeftIcon from './icons/layout-panel-left.svg?component'
+import _Link2Icon from './icons/link-2.svg?component'
+import _ListChevronsDownUpIcon from './icons/list-chevrons-down-up.svg?component'
+import _ListChevronsUpDownIcon from './icons/list-chevrons-up-down.svg?component'
+import _LoaderSpinnerIcon from './icons/loader-spinner.svg?component'
+import _MessageSquareWarningIcon from './icons/message-square-warning.svg?component'
+import _MicrochipIcon from './icons/microchip.svg?component'
+import _MonitorCogIcon from './icons/monitor-cog.svg?component'
+import _MonitorXIcon from './icons/monitor-x.svg?component'
+import _OctagonAlertIcon from './icons/octagon-alert.svg?component'
+import _PanelLeftCloseIcon from './icons/panel-left-close.svg?component'
+import _PanelLeftOpenIcon from './icons/panel-left-open.svg?component'
+import _PanelRightCloseIcon from './icons/panel-right-close.svg?component'
+import _PanelRightOpenIcon from './icons/panel-right-open.svg?component'
+import _PanelTopIcon from './icons/panel-top.svg?component'
+import _PanelTopCloseIcon from './icons/panel-top-close.svg?component'
+import _PanelTopOpenIcon from './icons/panel-top-open.svg?component'
+import _ReceiptIcon from './icons/receipt.svg?component'
+import _ShredderIcon from './icons/shredder.svg?component'
+import _SmartphoneIcon from './icons/smartphone.svg?component'
+import _SquareArrowOutUpRightIcon from './icons/square-arrow-out-up-right.svg?component'
+import _TabletIcon from './icons/tablet.svg?component'
+import _TextSearchIcon from './icons/text-search.svg?component'
+import _UserLockIcon from './icons/user-lock.svg?component'
+import _UserRoundXIcon from './icons/user-round-x.svg?component'
+import _VirusIcon from './icons/virus.svg?component'
+import _Volume2Icon from './icons/volume-2.svg?component'
+import _VolumeXIcon from './icons/volume-x.svg?component'
 export type IconComponent = FunctionalComponent<SVGAttributes>
 
 import _AffiliateIcon from './icons/affiliate.svg?component'
@@ -1070,3 +1134,67 @@ export const loaderIconMap: Record<string, IconComponent> = {
 	'velocity': TagLoaderVelocityIcon,
 	'waterfall': TagLoaderWaterfallIcon,
 }
+export const AppWindowIcon = _AppWindowIcon
+export const ArrowUpNarrowWideIcon = _ArrowUpNarrowWideIcon
+export const AtSignIcon = _AtSignIcon
+export const CameraIcon = _CameraIcon
+export const ClipboardListIcon = _ClipboardListIcon
+export const CloudAlertIcon = _CloudAlertIcon
+export const CodeXmlIcon = _CodeXmlIcon
+export const FileQuestionMarkIcon = _FileQuestionMarkIcon
+export const FootprintsIcon = _FootprintsIcon
+export const FunnelPlusIcon = _FunnelPlusIcon
+export const GavelIcon = _GavelIcon
+export const HandCoinsIcon = _HandCoinsIcon
+export const HourglassIcon = _HourglassIcon
+export const ImageOffIcon = _ImageOffIcon
+export const ListTreeIcon = _ListTreeIcon
+export const PartyPopperIcon = _PartyPopperIcon
+export const RouteOffIcon = _RouteOffIcon
+export const ScanSearchIcon = _ScanSearchIcon
+export const SearchXIcon = _SearchXIcon
+export const ServerCrashIcon = _ServerCrashIcon
+export const SlidersVerticalIcon = _SlidersVerticalIcon
+export const SquareTextIcon = _SquareTextIcon
+export const TimerOffIcon = _TimerOffIcon
+export const UserMinusIcon = _UserMinusIcon
+export const AnvilIcon = _AnvilIcon
+export const ArrowBigUpIcon = _ArrowBigUpIcon
+export const ArrowRightToLineIcon = _ArrowRightToLineIcon
+export const BrainCircuitIcon = _BrainCircuitIcon
+export const BrainCogIcon = _BrainCogIcon
+export const CalendarClockIcon = _CalendarClockIcon
+export const ChevronsDownUpIcon = _ChevronsDownUpIcon
+export const ChevronsUpDownIcon = _ChevronsUpDownIcon
+export const CircleDotIcon = _CircleDotIcon
+export const FileExclamationPointIcon = _FileExclamationPointIcon
+export const FileScanIcon = _FileScanIcon
+export const GitCommitHorizontalIcon = _GitCommitHorizontalIcon
+export const LayoutPanelLeftIcon = _LayoutPanelLeftIcon
+export const Link2Icon = _Link2Icon
+export const ListChevronsDownUpIcon = _ListChevronsDownUpIcon
+export const ListChevronsUpDownIcon = _ListChevronsUpDownIcon
+export const LoaderSpinnerIcon = _LoaderSpinnerIcon
+export const MessageSquareWarningIcon = _MessageSquareWarningIcon
+export const MicrochipIcon = _MicrochipIcon
+export const MonitorCogIcon = _MonitorCogIcon
+export const MonitorXIcon = _MonitorXIcon
+export const OctagonAlertIcon = _OctagonAlertIcon
+export const PanelLeftCloseIcon = _PanelLeftCloseIcon
+export const PanelLeftOpenIcon = _PanelLeftOpenIcon
+export const PanelRightCloseIcon = _PanelRightCloseIcon
+export const PanelRightOpenIcon = _PanelRightOpenIcon
+export const PanelTopIcon = _PanelTopIcon
+export const PanelTopCloseIcon = _PanelTopCloseIcon
+export const PanelTopOpenIcon = _PanelTopOpenIcon
+export const ReceiptIcon = _ReceiptIcon
+export const ShredderIcon = _ShredderIcon
+export const SmartphoneIcon = _SmartphoneIcon
+export const SquareArrowOutUpRightIcon = _SquareArrowOutUpRightIcon
+export const TabletIcon = _TabletIcon
+export const TextSearchIcon = _TextSearchIcon
+export const UserLockIcon = _UserLockIcon
+export const UserRoundXIcon = _UserRoundXIcon
+export const VirusIcon = _VirusIcon
+export const Volume2Icon = _Volume2Icon
+export const VolumeXIcon = _VolumeXIcon

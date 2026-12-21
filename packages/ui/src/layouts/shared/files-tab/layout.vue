@@ -29,6 +29,7 @@
 			<div class="relative isolate flex w-full flex-col gap-4">
 				<FileNavbar
 					:breadcrumbs="breadcrumbSegments"
+					:root-label="rootLabel"
 					:is-editing="isEditing"
 					:editing-file-name="ctx.editingFile.value?.name"
 					:editing-file-path="ctx.editingFile.value?.path"
@@ -37,16 +38,15 @@
 					:search-query="searchQuery"
 					:show-refresh-button="showRefreshButton"
 					:show-install-from-url="ctx.showInstallFromUrl"
-					:base-id="baseId"
 					:disabled="isBusy"
 					:disabled-tooltip="busyTooltip"
+					:browse-only="ctx.browseOnly"
 					@navigate="navigateToSegment"
 					@navigate-home="() => navigateToSegment(-1)"
 					@prefetch-home="handlePrefetchHome"
 					@update:search-query="searchQuery = $event"
 					@create="showCreateModal"
 					@upload="initiateFileUpload"
-					@upload-zip="() => {}"
 					@unzip-from-url="showUnzipFromUrlModal"
 					@refresh="ctx.refresh"
 					@share="() => fileEditorRef?.shareToMclogs()"
@@ -56,8 +56,9 @@
 				<div v-if="!isEditing">
 					<FileUploadDragAndDrop
 						ref="fileUploadRef"
-						class="@container relative flex flex-col overflow-clip rounded-[20px] border border-solid border-surface-4 shadow-sm"
-						:disabled="isBusy"
+						class="card-surface @container relative flex flex-col overflow-clip rounded-[20px] bg-transparent shadow-sm"
+						:class="{ 'border-t-0': isLabelBarStuck }"
+						:disabled="isBusy || ctx.browseOnly"
 						@drop-error="handleDropError"
 						@files-dropped="handleDroppedFiles"
 					>
@@ -67,6 +68,7 @@
 							:all-selected="allSelected"
 							:some-selected="someSelected"
 							:is-stuck="isLabelBarStuck"
+							:hide-timestamps="ctx.hideTimestamps"
 							@sort="handleSort"
 							@toggle-all="toggleSelectAll"
 						/>
@@ -76,7 +78,7 @@
 							class="relative w-full"
 							:style="{ minHeight: `${totalHeight}px`, overflowAnchor: 'none' }"
 						>
-							<div class="absolute w-full" :style="{ top: `${visibleTop}px` }">
+							<div ref="visibleRowsEl" class="absolute w-full" :style="{ top: `${visibleTop}px` }">
 								<FileTableRow
 									v-for="(item, idx) in visibleItems"
 									:key="item.path"
@@ -90,8 +92,10 @@
 									:index="visibleRange.start + idx"
 									:is-last="visibleRange.start + idx === filteredItems.length - 1"
 									:selected="selectedItems.has(item.path)"
-									:write-disabled="isBusy"
-									:write-disabled-tooltip="busyTooltip"
+									:write-disabled="isBusy || !!ctx.isReadOnly?.(item.path)"
+									:write-disabled-tooltip="
+										ctx.isReadOnly?.(item.path) ? ctx.readOnlyReason?.value : busyTooltip
+									"
 									@extract="() => handleExtractItem(item)"
 									@delete="() => showDeleteModal(item)"
 									@rename="() => showRenameModal(item)"
@@ -111,21 +115,18 @@
 						</div>
 						<div
 							v-else-if="items.length === 0 && !ctx.error.value"
-							class="flex h-full w-full items-center justify-center rounded-b-[20px] bg-surface-2 p-20"
+							class="border-0 border-t border-surface-4 bg-surface-2"
 						>
-							<div class="flex flex-col items-center gap-4 text-center">
-								<FolderOpenIcon class="h-16 w-16 text-secondary" />
-								<h3 class="m-0 text-2xl font-bold text-contrast">
-									{{ formatMessage(messages.emptyFolderTitle) }}
-								</h3>
-								<p class="m-0 text-sm text-secondary">
-									{{ formatMessage(messages.emptyFolderDescription) }}
-								</p>
-							</div>
+							<EmptyState
+								:icon="FolderOpenIcon"
+								:heading="formatMessage(messages.emptyFolderTitle)"
+								:description="formatMessage(messages.emptyFolderDescription)"
+								hide-pattern
+							/>
 						</div>
 						<FileManagerError
 							v-else-if="ctx.error.value"
-							class="rounded-b-[20px]"
+							class="border-0 border-t border-surface-4 bg-surface-2"
 							:title="formatMessage(messages.errorTitle)"
 							:message="formatMessage(messages.errorMessage)"
 							@refetch="ctx.refresh"
@@ -162,16 +163,13 @@
 				</Button>
 			</div>
 		</FloatingActionBar>
-		<FloatingActionBar :shown="selectedItems.size > 0">
-			<div class="flex items-center gap-0.5">
-				<span class="px-4 py-2.5 text-base font-semibold text-contrast tabular-nums">
-					{{ formatMessage(messages.selectedCount, { count: selectedItems.size }) }}
-				</span>
-				<div class="mx-1 h-6 w-px bg-surface-5" />
-				<Button type="quiet" class="!text-primary" @click="deselectAll">
-					<span class="bar-label">{{ formatMessage(commonMessages.clearButton) }}</span>
-				</Button>
-			</div>
+		<FloatingActionBar
+			:shown="selectedItems.size > 0"
+			:inline="inlineActionBar"
+			:class="{ 'sticky bottom-0 mt-4': inlineActionBar }"
+			:selected-count="selectedItems.size"
+			@clear="deselectAll"
+		>
 			<div class="ml-auto flex items-center gap-0.5">
 				<Button
 					v-if="ctx.zipPaths"
@@ -183,12 +181,12 @@
 					<FolderArchiveIcon />
 					<span class="bar-label">{{ formatMessage(messages.createZip) }}</span>
 				</Button>
-				<div class="mx-1 h-6 w-px bg-surface-5" />
+				<FloatingActionBarDivider />
 				<Button
 					v-tooltip="busyTooltip"
 					type="quiet"
 					color="red"
-					:disabled="isBusy"
+					:disabled="isBusy || selectionReadOnly"
 					class="hover:!bg-red focus-visible:!bg-red hover:!text-[var(--color-accent-contrast)] focus-visible:!text-[var(--color-accent-contrast)]"
 					@click="showBulkDeleteModal"
 				>
@@ -208,11 +206,15 @@ import {
 	SaveIcon,
 	TrashIcon,
 } from '@modrinth/assets'
+import { useElementSize } from '@vueuse/core'
 import type { Component } from 'vue'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { onBeforeRouteUpdate } from 'vue-router'
 
 import { Button, ContextMenu } from '#ui/components/base/buttons'
+import EmptyState from '#ui/components/base/EmptyState.vue'
 import FloatingActionBar from '#ui/components/base/FloatingActionBar.vue'
+import FloatingActionBarDivider from '#ui/components/base/FloatingActionBarDivider.vue'
 import { defineMessages, useVIntl } from '#ui/composables/i18n'
 import { useStickyObserver } from '#ui/composables/sticky-observer'
 import { useVirtualScroll } from '#ui/composables/virtual-scroll'
@@ -261,10 +263,6 @@ const messages = defineMessages({
 		id: 'files.layout.error-message',
 		defaultMessage: 'The folder may not exist.',
 	},
-	selectedCount: {
-		id: 'files.layout.selected-count',
-		defaultMessage: '{count} selected',
-	},
 	dryRunFailedTitle: {
 		id: 'files.layout.dry-run-failed-title',
 		defaultMessage: 'Dry run failed',
@@ -290,6 +288,7 @@ const messages = defineMessages({
 defineProps<{
 	showDebugInfo?: boolean
 	showRefreshButton?: boolean
+	inlineActionBar?: boolean
 }>()
 
 const { addNotification } = injectNotificationManager()
@@ -297,17 +296,19 @@ const ctx = injectFileManager()
 const filePicker = injectFilePicker(null)
 
 const editorComponent = shallowRef<Component | null>(null)
-import('vue3-ace-editor').then(async (mod) => {
-	await Promise.all([import('#ui/utils/ace-theme'), import('#ui/utils/ace-mode-log.ts')])
-	editorComponent.value = mod.VAceEditor
+import('#ui/components/base/AceEditor.vue').then(async (mod) => {
+	await import('#ui/utils/ace-mode-log.ts')
+	editorComponent.value = mod.default
 })
-
-const baseId = `files-${Math.random().toString(36).slice(2, 9)}`
 
 const items = computed(() => ctx.items.value)
 const isEditing = computed(() => ctx.editingFile.value !== null)
-const isBusy = computed(() => ctx.isBusy?.value ?? false)
-const busyTooltip = computed(() => ctx.busyTooltip?.value)
+const isBusy = computed(
+	() => (ctx.isBusy?.value ?? false) || (ctx.isReadOnly?.(ctx.currentPath.value) ?? false),
+)
+const busyTooltip = computed(() =>
+	ctx.isReadOnly?.(ctx.currentPath.value) ? ctx.readOnlyReason?.value : ctx.busyTooltip?.value,
+)
 
 const breadcrumbSegments = computed(() => {
 	const path = ctx.currentPath.value
@@ -316,6 +317,8 @@ const breadcrumbSegments = computed(() => {
 	}
 	return []
 })
+
+const rootLabel = computed(() => ctx.basePath?.value.split(/[\\/]/).filter(Boolean).pop())
 
 // Composables
 const { searchQuery, searchedItems } = useFileSearch(items)
@@ -336,6 +339,10 @@ const {
 	someSelected,
 } = useFileSelection(filteredItems)
 
+const selectionReadOnly = computed(() =>
+	[...selectedItems.value].some((path) => ctx.isReadOnly?.(path)),
+)
+
 const { recordOperation, onKeydown } = useFileUndoRedo(
 	(path, newName) => ctx.renameItem(path, newName),
 	(source, dest) => ctx.moveItem(source, dest),
@@ -344,6 +351,7 @@ const { recordOperation, onKeydown } = useFileUndoRedo(
 )
 
 // Virtual scroll
+const rowHeight = ref(61)
 const {
 	listContainer: virtualListContainer,
 	totalHeight,
@@ -351,8 +359,15 @@ const {
 	visibleTop,
 	visibleItems,
 } = useVirtualScroll(filteredItems, {
-	itemHeight: 61,
+	itemHeight: rowHeight,
 	bufferSize: 5,
+})
+
+const visibleRowsEl = ref<HTMLElement | null>(null)
+const { height: visibleRowsHeight } = useElementSize(visibleRowsEl)
+watch(visibleRowsHeight, (height) => {
+	const count = visibleItems.value.length
+	if (height > 0 && count > 0) rowHeight.value = height / count
 })
 
 // Sticky observer for the table header
@@ -378,16 +393,31 @@ const unsavedChangesModal = ref<InstanceType<typeof FileUnsavedChangesModal>>()
 
 const hasUnsavedChanges = computed(() => fileEditorRef.value?.hasUnsavedChanges ?? false)
 
+let discardConfirmed = false
+
 async function confirmDiscardChanges(): Promise<boolean> {
-	if (!hasUnsavedChanges.value) return true
+	if (discardConfirmed || !hasUnsavedChanges.value) return true
 	const result = await unsavedChangesModal.value?.prompt()
 	if (result === 'save') {
 		if (isBusy.value) return false
 		await fileEditorRef.value?.saveFileContent(false)
 		return true
 	}
-	return result === 'discard'
+	discardConfirmed = result === 'discard'
+	return discardConfirmed
 }
+
+watch(
+	() => ctx.editingFile.value?.path,
+	() => {
+		discardConfirmed = false
+	},
+)
+
+onBeforeRouteUpdate(async (to, from) => {
+	if (!from.query.editing || to.query.editing === from.query.editing) return
+	if (!(await confirmDiscardChanges())) return false
+})
 
 // Navigation
 async function navigateToSegment(index: number) {
@@ -565,32 +595,38 @@ function showCreateModal(type: 'file' | 'directory') {
 	createItemModal.value?.show()
 }
 
-function showUnzipFromUrlModal(cf: boolean) {
+function showUnzipFromUrlModal() {
 	if (isBusy.value) return
-	uploadZipUrlModal.value?.show(cf)
+	uploadZipUrlModal.value?.show()
 }
 
 function showRenameModal(item: FileItem) {
-	if (isBusy.value) return
+	if (isBusy.value || ctx.isReadOnly?.(item.path)) return
 	selectedItem.value = item
 	renameItemModal.value?.show(item)
 }
 
 function showMoveModal(item: FileItem) {
-	if (isBusy.value) return
+	if (isBusy.value || ctx.isReadOnly?.(item.path)) return
 	selectedItem.value = item
 	moveItemModal.value?.show()
 }
 
 function showDeleteModal(item: FileItem) {
-	if (isBusy.value) return
+	if (isBusy.value || ctx.isReadOnly?.(item.path)) return
 	selectedItem.value = item
 	deleteItemModal.value?.show()
 }
 
-function showBulkDeleteModal() {
-	if (isBusy.value) return
+async function showBulkDeleteModal() {
+	if (isBusy.value || selectionReadOnly.value) return
 	if (selectedItems.value.size === 0) return
+
+	if (ctx.deleteItems) {
+		const selected = items.value.filter((item) => selectedItems.value.has(item.path))
+		if (await ctx.deleteItems(selected)) deselectAll()
+		return
+	}
 
 	const itemsToDelete = Array.from(selectedItems.value)
 	for (const path of itemsToDelete) {

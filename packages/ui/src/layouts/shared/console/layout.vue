@@ -1,12 +1,19 @@
 <template>
 	<div
-		class="flex min-h-0 flex-1 flex-col gap-4"
-		:class="
-			isFullscreen ? `fixed inset-0 z-[15] bg-surface-1 p-6 py-8 ${isApp ? 'pt-12' : ''}` : ''
-		"
+		class="flex flex-1 flex-col gap-2"
+		:class="[
+			minLogHeight && !isFullscreen ? 'min-h-min' : 'min-h-0',
+			isFullscreen ? `fixed inset-0 z-[15] bg-surface-1 p-6 py-8 ${isApp ? 'pt-12' : ''}` : '',
+		]"
 	>
+		<div
+			v-if="isApp && isFullscreen"
+			data-tauri-drag-region
+			class="absolute inset-x-0 top-0 h-12"
+		/>
 		<CollapsibleAdmonition
 			v-if="ctx.crashAnalysis?.value && !isFullscreen"
+			class="mb-2 shrink-0"
 			type="critical"
 			:header="crashHeader"
 			:items="crashItems"
@@ -14,7 +21,7 @@
 			@dismiss="ctx.onDismissCrash?.()"
 		/>
 
-		<div class="flex flex-col gap-2">
+		<div class="flex shrink-0 flex-col gap-2">
 			<div class="flex items-center gap-2">
 				<Input
 					v-model="searchQuery"
@@ -43,7 +50,8 @@
 				<ConsoleActionButtons
 					:show-clear="isLiveSource"
 					:has-logs="hasLogs"
-					:copied="isCopied"
+					:share-disabled="resolvedShareDisabled"
+					:sharing="isSharing"
 					:fullscreen="isFullscreen"
 					:clear-disabled="resolvedClearDisabled"
 					:clear-disabled-tooltip="resolvedClearDisabledTooltip"
@@ -51,7 +59,7 @@
 					:delete-disabled="resolvedDeleteDisabled"
 					:delete-disabled-tooltip="ctx.deleteDisabledTooltip"
 					@clear="handleClear"
-					@copy="handleCopy"
+					@share="handleShare"
 					@toggle-fullscreen="toggleFullscreen"
 					@delete="handleDelete"
 				/>
@@ -60,7 +68,8 @@
 
 		<BaseTerminal
 			ref="terminalRef"
-			class="min-h-0 flex-1"
+			class="flex-1"
+			:min-log-height="isFullscreen ? undefined : minLogHeight"
 			:show-input="resolvedShowInput"
 			:disable-input="resolvedInputDisabled"
 			:disable-input-tooltip="resolvedInputDisabledTooltip"
@@ -97,7 +106,7 @@
 <script setup lang="ts">
 import { SearchIcon, TrashIcon, XIcon } from '@modrinth/assets'
 import type { Terminal } from '@xterm/xterm'
-import { computed, isRef, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, isRef, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import Admonition from '#ui/components/base/Admonition.vue'
 import BaseTerminal from '#ui/components/base/BaseTerminal.vue'
@@ -108,6 +117,7 @@ import Combobox from '#ui/components/base/Combobox.vue'
 import Input from '#ui/components/base/inputs/Input.vue'
 import NewModal from '#ui/components/modal/NewModal.vue'
 import ShareModal from '#ui/components/modal/ShareModal.vue'
+import { useModalStack } from '#ui/composables/modal-stack'
 import { injectModrinthClient } from '#ui/providers'
 import { injectModalBehavior } from '#ui/providers/modal-behavior'
 import { injectPageContext } from '#ui/providers/page-context'
@@ -127,11 +137,16 @@ import type { ConditionalLevel } from './composables/console-filtering'
 import { injectConsoleManager } from './providers'
 import type { LogLevel, LogLine } from './types'
 
+defineProps<{
+	minLogHeight?: string
+}>()
+
 const ctx = injectConsoleManager()
 const client = injectModrinthClient()
 const modalBehavior = injectModalBehavior()
 const pageContext = injectPageContext(null)
 const { addNotification } = injectNotificationManager()
+const { hasModal } = useModalStack()
 
 const crashHeader = computed(() => {
 	const problems = ctx.crashAnalysis?.value?.analysis.problems ?? []
@@ -191,7 +206,12 @@ function buildCombinedPredicate(): ((line: LogLine) => boolean) | null {
 	}
 }
 
+onMounted(() => {
+	window.addEventListener('keydown', handleWindowKeyDown, true)
+})
+
 onBeforeUnmount(() => {
+	window.removeEventListener('keydown', handleWindowKeyDown, true)
 	if (isFullscreen.value) {
 		document.body.style.overflow = ''
 		document.body.classList.remove(fullscreenBodyClass)
@@ -297,6 +317,12 @@ function rewriteFiltered() {
 	lastWrittenIndex = lines.length
 }
 
+function handleWindowKeyDown(event: KeyboardEvent) {
+	if (event.key !== 'Escape' || !isFullscreen.value || hasModal.value) return
+	event.preventDefault()
+	toggleFullscreen()
+}
+
 function toggleFullscreen() {
 	isFullscreen.value = !isFullscreen.value
 	if (isFullscreen.value) {
@@ -343,6 +369,7 @@ watch(ctx.logLines, (lines, oldLines) => {
 
 	if (
 		terminalRef.value?.showingEmptyState ||
+		lines !== oldLines ||
 		lines.length < lastWrittenIndex
 	) {
 		terminalRef.value?.clearEmptyState()
@@ -419,36 +446,6 @@ async function confirmDelete() {
 	}
 }
 
-const isCopied = ref(false)
-let copyTimeout: ReturnType<typeof setTimeout> | null = null
-
-async function handleCopy() {
-	const predicate = buildCombinedPredicate()
-	const lines = predicate ? ctx.logLines.value.filter(predicate) : ctx.logLines.value
-	const content = lines.map((l) => l.text).join('\n')
-
-	try {
-		await navigator.clipboard.writeText(content)
-		isCopied.value = true
-		if (copyTimeout) clearTimeout(copyTimeout)
-		copyTimeout = setTimeout(() => {
-			isCopied.value = false
-		}, 2000)
-		addNotification({
-			type: 'success',
-			title: 'Скопировано',
-			text: 'Логи скопированы в буфер обмена',
-		})
-	} catch (err) {
-		console.error('Failed to copy logs:', err)
-		addNotification({
-			type: 'error',
-			title: 'Ошибка',
-			text: 'Не удалось скопировать логи в буфер обмена',
-		})
-	}
-}
-
 async function handleShare() {
 	const predicate = buildCombinedPredicate()
 	const lines = predicate ? ctx.logLines.value.filter(predicate) : ctx.logLines.value
@@ -492,7 +489,7 @@ async function handleShare() {
 }
 
 .modrinth-console-fullscreen-active .app-grid-navbar,
-.modrinth-console-fullscreen-active .app-grid-statusbar {
+.modrinth-console-fullscreen-active .app-title-bar {
 	z-index: 0 !important;
 }
 </style>

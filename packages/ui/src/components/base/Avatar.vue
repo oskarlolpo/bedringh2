@@ -1,7 +1,7 @@
 <template>
-	<img
-		v-if="src && !failed"
-		ref="img"
+	<FullImage
+		v-if="cachedSrc && !failed"
+		ref="imgComponent"
 		class="avatar shrink-0"
 		:style="`--_size: ${cssSize}`"
 		:class="{
@@ -11,14 +11,38 @@
 			padded: padTransparentCorners && hasTransparentCorners,
 			raised: raised,
 			pixelated: pixelated,
+			'fade-in': fadeIn,
+			'fade-in-pending': fadeIn && !imageLoaded,
 		}"
-		:src="src"
+		:src="cachedSrc"
+		:raw-src="rawSrc ?? (isCachedIcon ? src : undefined)"
+		:crossorigin="isCachedIcon ? 'anonymous' : undefined"
 		:alt="alt"
 		:loading="loading"
 		@load="onLoad"
 		@error="onError"
-		@contextmenu="onFullImageContextMenu($event, rawSrc)"
 	/>
+	<span
+		v-else-if="cachedIconPending"
+		class="avatar shrink-0 animate-pulse"
+		:style="`--_size: ${cssSize}`"
+		:class="{ circle: circle, 'no-shadow': noShadow, raised: raised }"
+		aria-hidden="true"
+	/>
+	<span
+		v-else-if="!!$slots.default"
+		class="avatar avatar--icon shrink-0"
+		:style="`--_size: ${cssSize}${tint ? `;--_tint:oklch(50% 75% ${tint})` : ''}`"
+		:class="{
+			tint: tint,
+			circle: circle,
+			'no-shadow': noShadow,
+			raised: raised,
+		}"
+		aria-hidden="true"
+	>
+		<slot />
+	</span>
 	<svg
 		v-else
 		class="avatar shrink-0"
@@ -51,15 +75,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
-import { useDebugLogger, useFullImageContextMenu } from '../../composables'
+import { useDebugLogger } from '../../composables'
+import { useCachedIcon } from '../../composables/use-cached-icon'
+import FullImage from './FullImage.vue'
 
-const onFullImageContextMenu = useFullImageContextMenu()
 const debug = useDebugLogger('Avatar')
 
 const pixelated = ref(false)
 const hasTransparentCorners = ref(false)
 const hasDetectedCorners = ref(false)
-const img = useTemplateRef<HTMLImageElement>('img')
+const imgComponent = useTemplateRef<InstanceType<typeof FullImage>>('imgComponent')
+const img = computed(() => imgComponent.value?.img ?? null)
 const failed = ref(false)
 let detectionTimeout: number | undefined
 let detectingSource: string | undefined
@@ -83,6 +109,7 @@ const props = withDefaults(
 		loading?: 'eager' | 'lazy'
 		raised?: boolean
 		tintBy?: string | null
+		cacheIcon?: boolean
 	}>(),
 	{
 		src: null,
@@ -95,6 +122,7 @@ const props = withDefaults(
 		loading: 'eager',
 		raised: false,
 		tintBy: null,
+		cacheIcon: false,
 	},
 )
 
@@ -107,17 +135,50 @@ const LEGACY_PRESETS: Record<string, string> = {
 }
 
 const cssSize = computed(() => LEGACY_PRESETS[props.size] ?? props.size)
+const { src: cachedIconSrc, pending: cachedIconPending } = useCachedIcon(() =>
+	props.cacheIcon ? props.src : null,
+)
+const cachedSrc = computed(() => (props.cacheIcon ? cachedIconSrc.value : (props.src ?? undefined)))
+const fadeIn = ref(false)
+const imageLoaded = ref(false)
 
 watch(
-	() => props.src,
-	() => {
-		clearDetectionTimeout()
-		detectingSource = undefined
-		failed.value = false
-		hasTransparentCorners.value = false
-		hasDetectedCorners.value = false
+	cachedIconPending,
+	(pending) => {
+		if (pending) fadeIn.value = true
 	},
+	{ immediate: true },
 )
+
+function applyCachedDetection(source: string | undefined) {
+	const cached = source ? detectionCache.get(source) : undefined
+	pixelated.value = cached?.pixelated ?? false
+	hasTransparentCorners.value = cached?.transparentCorners ?? false
+	hasDetectedCorners.value = cached?.transparentCorners !== undefined
+}
+
+function cacheDetection(source: string | undefined, transparentCorners?: boolean) {
+	if (!source) return
+	const cached = detectionCache.get(source)
+	detectionCache.set(source, {
+		pixelated: pixelated.value,
+		transparentCorners: transparentCorners ?? cached?.transparentCorners,
+	})
+}
+
+applyCachedDetection(cachedSrc.value)
+
+const isCachedIcon = computed(
+	() => props.cacheIcon && !!cachedSrc.value && cachedSrc.value !== props.src,
+)
+
+watch(cachedSrc, (source) => {
+	clearDetectionTimeout()
+	detectingSource = undefined
+	failed.value = false
+	imageLoaded.value = false
+	applyCachedDetection(source)
+})
 
 onMounted(() => {
 	const image = img.value
@@ -149,28 +210,35 @@ function onError(e) {
 function onLoad() {
 	const image = img.value
 	if (!image) return
+	imageLoaded.value = true
 	const source = image.currentSrc
 	if (detectingSource === source) return
 
-	if (image.naturalWidth && image.naturalWidth < 32) {
-		pixelated.value = true
-	} else {
-		pixelated.value = false
-	}
+	const cacheKey = cachedSrc.value
+	pixelated.value = !!image.naturalWidth && image.naturalWidth < 32
+	cacheDetection(cacheKey)
 
 	if (!props.padTransparentCorners) {
+		return
+	}
+
+	const cachedCorners = cacheKey ? detectionCache.get(cacheKey)?.transparentCorners : undefined
+	if (cachedCorners !== undefined) {
+		hasTransparentCorners.value = cachedCorners
+		hasDetectedCorners.value = true
 		return
 	}
 
 	detectingSource = source
 	clearDetectionTimeout()
 
-	if (canReadImagePixels(source)) {
+	if (canReadImagePixels(source) || image.crossOrigin === 'anonymous') {
 		const transparentCorners = detectTransparentCorners(image)
 		if (transparentCorners !== null) {
 			detectingSource = undefined
 			hasTransparentCorners.value = transparentCorners
 			hasDetectedCorners.value = true
+			cacheDetection(cacheKey, transparentCorners)
 			return
 		}
 	}
@@ -185,6 +253,7 @@ function onLoad() {
 		clearDetectionTimeout()
 		hasTransparentCorners.value = detectTransparentCorners(probe) ?? false
 		hasDetectedCorners.value = true
+		cacheDetection(cacheKey, hasTransparentCorners.value)
 	}
 	probe.onerror = () => {
 		if (detectionFinished || img.value?.currentSrc !== source) return
@@ -192,6 +261,7 @@ function onLoad() {
 		detectingSource = undefined
 		clearDetectionTimeout()
 		hasDetectedCorners.value = true
+		cacheDetection(cacheKey, false)
 	}
 	detectionTimeout = window.setTimeout(() => {
 		if (img.value?.currentSrc !== source) return
@@ -277,7 +347,11 @@ function hash(str: string): number {
 }
 </script>
 
-<style lang="scss" scoped>
+<script lang="ts">
+const detectionCache = new Map<string, { pixelated: boolean; transparentCorners?: boolean }>()
+</script>
+
+<style scoped>
 .avatar {
 	--_size: 2rem;
 
@@ -308,6 +382,14 @@ function hash(str: string): number {
 		image-rendering: pixelated;
 	}
 
+	&.fade-in {
+		transition: opacity 0.2s ease-out;
+	}
+
+	&.fade-in-pending {
+		opacity: 0;
+	}
+
 	&.detecting {
 		visibility: hidden;
 	}
@@ -322,6 +404,17 @@ function hash(str: string): number {
 
 	&.tint {
 		background-color: color-mix(in oklch, var(--color-button-bg) 100%, var(--_tint) 5%);
+	}
+
+	&.avatar--icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+
+		& :deep(svg) {
+			width: calc(0.6 * var(--_override-size, var(--_size)));
+			height: calc(0.6 * var(--_override-size, var(--_size)));
+		}
 	}
 }
 </style>

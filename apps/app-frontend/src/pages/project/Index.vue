@@ -144,12 +144,12 @@
 									v-tooltip="
 										isTranslated
 											? formatMessage(messages.showOriginal)
-											: formatMessage(messages.translateProject)
+											: formatMessage(messages.translatePage)
 									"
 									:aria-label="
 										isTranslated
 											? formatMessage(messages.showOriginal)
-											: formatMessage(messages.translateProject)
+											: formatMessage(messages.translatePage)
 									"
 									:disabled="isTranslating"
 									@click="handleToggleTranslation"

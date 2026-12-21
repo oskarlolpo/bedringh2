@@ -1,5 +1,5 @@
 import type { Labrinth } from '@modrinth/api-client'
-import { loadStripe, type Stripe as StripeJs, type StripeElements } from '@stripe/stripe-js'
+import type { Stripe as StripeJs, StripeElements } from '@stripe/stripe-js'
 import type { ContactOption } from '@stripe/stripe-js/dist/stripe-js/elements/address'
 import type Stripe from 'stripe'
 import { computed, type Ref, ref } from 'vue'
@@ -34,7 +34,6 @@ export const useStripe = (
 		| null
 	>,
 	onError: (err: Error) => void,
-	affiliateCode?: Ref<string | null>,
 ) => {
 	const debug = useDebugLogger('Stripe')
 
@@ -58,6 +57,7 @@ export const useStripe = (
 	const noPaymentRequired = ref<boolean>(false)
 
 	async function initialize() {
+		const { loadStripe } = await import('@stripe/stripe-js/pure')
 		stripe.value = await loadStripe(publishableKey)
 	}
 
@@ -148,7 +148,7 @@ export const useStripe = (
 			} else {
 				return method.id
 			}
-		} else if (paymentMethodsValue[0] && paymentMethodsValue[0].id) {
+		} else if (paymentMethodsValue.length === 1) {
 			return paymentMethodsValue[0].id
 		} else {
 			return null
@@ -223,7 +223,6 @@ export const useStripe = (
 								project_id: project.value,
 							}
 						: {},
-					...(affiliateCode?.value ? { affiliate_code: affiliateCode.value } : {}),
 				},
 			}
 

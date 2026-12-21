@@ -1,6 +1,6 @@
 <template>
 	<div
-		class="rounded-2xl shadow-[shadow:var(--shadow-card)] transition-transform"
+		class="rounded-2xl shadow-card transition-transform"
 		:class="{
 			pressable: !isDisabled,
 			hoverable: !isDisabled,
@@ -24,7 +24,7 @@
 			<MedalBackgroundImage />
 			<div
 				v-if="isDisabled"
-				class="relative z-10 flex size-16 items-center justify-center rounded-xl border-[1px] border-solid border-button-border bg-button-bg shadow-sm"
+				class="relative z-10 flex size-16 items-center justify-center rounded-xl border border-button-border bg-button-bg shadow-sm"
 			>
 				<Avatar src="https://cdn.modrinth.com/medal_icon.webp" size="64px" class="opacity-50" />
 				<SpinnerIcon
@@ -46,7 +46,7 @@
 					<div
 						v-if="owner"
 						v-tooltip="formatMessage(messages.ownerTooltip, { username: owner.username })"
-						class="flex min-w-0 items-center gap-1.5 rounded-full bg-surface-4/80 px-2 py-1 text-sm font-medium text-primary !border !border-surface-5 border-solid"
+						class="flex min-w-0 items-center gap-1.5 rounded-full bg-surface-4/80 px-2 py-1 text-sm font-medium text-primary !border !border-surface-5"
 						:class="{ 'opacity-50': isDisabled }"
 					>
 						<Avatar
@@ -142,32 +142,44 @@
 				{{ formatMessage(messages.upgradingNotice) }}
 			</div>
 		</div>
-		<div
-			v-else-if="status === 'suspended' && suspension_reason === 'cancelled'"
-			class="server-listing-notice"
-		>
-			<div>{{ formatMessage(messages.medalTrialEndedNotice) }}</div>
-		</div>
-		<div v-else-if="status === 'suspended' && suspension_reason" class="server-listing-notice">
-			<div>
+		<div v-else-if="status === 'suspended'" class="server-listing-notice">
+			<div v-if="suspension_reason === 'cancelled'">
+				{{ formatMessage(messages.medalTrialEndedNotice) }}
+			</div>
+			<div v-else-if="suspension_reason">
 				{{
 					formatMessage(messages.suspendedWithReasonNotice, {
 						reason: suspension_reason,
 					})
 				}}
 			</div>
-			<CopyCode :text="`${props.server_id}`" class="ml-auto" />
-		</div>
-		<div v-else-if="status === 'suspended'" class="server-listing-notice">
-			<div>{{ formatMessage(messages.suspendedNotice) }}</div>
-			<CopyCode :text="`${props.server_id}`" class="ml-auto" />
+			<div v-else>{{ formatMessage(messages.suspendedNotice) }}</div>
+			<div
+				v-if="onDownloadWorld || suspension_reason !== 'cancelled'"
+				class="flex flex-wrap items-center gap-2"
+			>
+				<Button
+					v-if="onDownloadWorld"
+					type="outlined"
+					data-server-listing-button
+					@click="onDownloadWorld"
+				>
+					<DownloadIcon />
+					{{ formatMessage(commonMessages.downloadFilesButton) }}
+				</Button>
+				<CopyCode
+					v-if="suspension_reason !== 'cancelled'"
+					:text="`${props.server_id}`"
+					class="ml-auto"
+				/>
+			</div>
 		</div>
 	</div>
 </template>
 
 <script setup lang="ts">
 import type { Archon } from '@modrinth/api-client'
-import { LockIcon, RocketIcon, SparklesIcon, SpinnerIcon } from '@modrinth/assets'
+import { DownloadIcon, LockIcon, RocketIcon, SparklesIcon, SpinnerIcon } from '@modrinth/assets'
 import { useQuery } from '@tanstack/vue-query'
 import dayjs from 'dayjs'
 import dayjsDuration from 'dayjs/plugin/duration'
@@ -175,6 +187,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { Button } from '#ui/components/base/buttons'
+import { commonMessages } from '#ui/utils/common-messages'
 
 import { defineMessages, useVIntl } from '../../../composables/i18n'
 import { injectModrinthClient } from '../../../providers/api-client'
@@ -200,6 +213,7 @@ type MedalServerListingProps = {
 	upstream?: Archon.Servers.v0.Upstream | null
 	flows?: Archon.Servers.v0.Flows
 	medal_expires?: string
+	onDownloadWorld?: (() => void) | null
 	owner?: ServerListingOwner
 }
 
@@ -342,11 +356,11 @@ onUnmounted(() => {
 })
 </script>
 
-<style scoped lang="scss">
+<style scoped>
 .medal-promotion {
 	position: relative;
 	border: 1px solid var(--medal-promotion-bg-orange);
-	background: inherit; // allows overlay + pattern to take over
+	background: inherit; /* allows overlay + pattern to take over */
 	overflow: hidden;
 }
 
@@ -360,7 +374,7 @@ onUnmounted(() => {
 }
 
 .server-listing-notice {
-	@apply relative flex w-full rounded-b-2xl border-[1px] border-t-0 border-solid p-4 flex-col gap-4 border-surface-4 bg-bg-raised text-primary;
+	@apply relative flex w-full rounded-b-2xl border border-t-0 p-4 flex-col gap-4 border-surface-4 bg-bg-raised text-primary;
 }
 
 .hoverable:hover:not(:has([data-subdomain-label]:hover, [data-server-listing-button]:hover))

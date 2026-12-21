@@ -19,6 +19,7 @@ export type UserFriend = {
 	friend_id: string
 	accepted: boolean
 	created: string
+	last_seen: string | null
 }
 
 export async function friends(): Promise<UserFriend[]> {
@@ -42,11 +43,14 @@ export type FriendWithUserData = {
 	friend_id: string | null
 	status: string | null
 	last_updated: Dayjs | null
+	last_seen: Dayjs | null
 	created: Dayjs
 	username: string
 	accepted: boolean
 	online: boolean
 	avatar: string
+	bio: string | null
+	joined: Dayjs | null
 }
 
 export type FriendCacheUser = {
@@ -73,11 +77,14 @@ export function createPendingFriend(
 		friend_id: currentUserId ?? null,
 		status: null,
 		last_updated: null,
+		last_seen: null,
 		created: dayjs(),
 		username: user.username,
 		accepted: false,
 		online: false,
 		avatar: user.avatarUrl ?? '',
+		bio: null,
+		joined: null,
 	}
 }
 
@@ -168,19 +175,42 @@ export async function transformFriends(
 
 	return friends.map((friend) => {
 		const user = users.find((x: User) => x.id === friend.id || x.id === friend.friend_id)
-		const status = friendStatuses.find(
-			(x) => x.user_id === friend.id || x.user_id === friend.friend_id,
-		)
 		return {
 			id: friend.id,
 			friend_id: friend.friend_id,
-			status: status?.profile_name ?? null,
-			last_updated: status && status.last_update ? dayjs(status.last_update) : null,
+			...friendStatusFields(friend, friendStatuses),
 			created: dayjs(friend.created),
+			last_seen: friend.last_seen ? dayjs(friend.last_seen) : null,
 			avatar: user?.avatar_url ?? '',
 			username: user?.username ?? '',
-			online: !!status,
+			bio: user?.bio || null,
+			joined: user?.created ? dayjs(user.created) : null,
 			accepted: friend.accepted,
 		}
 	})
+}
+
+export function applyFriendStatuses(
+	friends: FriendWithUserData[],
+	friendStatuses: UserStatus[],
+): FriendWithUserData[] {
+	return friends.map((friend) => {
+		const fields = friendStatusFields(friend, friendStatuses)
+		const wentOffline = friend.online && !fields.online
+		return { ...friend, ...fields, last_seen: wentOffline ? dayjs() : friend.last_seen }
+	})
+}
+
+function friendStatusFields(
+	friend: Pick<FriendWithUserData, 'id' | 'friend_id'>,
+	friendStatuses: UserStatus[],
+) {
+	const status = friendStatuses.find(
+		(x) => x.user_id === friend.id || x.user_id === friend.friend_id,
+	)
+	return {
+		status: status?.profile_name ?? null,
+		last_updated: status && status.last_update ? dayjs(status.last_update) : null,
+		online: !!status,
+	}
 }

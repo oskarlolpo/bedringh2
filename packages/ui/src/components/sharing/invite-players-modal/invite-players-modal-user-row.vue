@@ -1,7 +1,5 @@
 <template>
-	<div
-		class="flex h-10 items-center justify-between gap-3 px-6 transition-colors hover:bg-surface-3"
-	>
+	<div class="flex h-10 items-center justify-between gap-3 px-6">
 		<div class="flex min-w-0 items-center gap-1.5">
 			<AutoLink
 				v-tooltip="user.username"
@@ -21,7 +19,7 @@
 					/>
 					<span
 						v-if="user.online"
-						class="absolute bottom-[1.5px] right-[-1.5px] size-[9px] rounded-full border-[1.5px] border-solid border-surface-2 bg-brand"
+						class="absolute bottom-[1.5px] right-[-1.5px] size-[9px] rounded-full border-[1.5px] border-surface-2 bg-brand"
 					/>
 				</span>
 				<span class="min-w-0 truncate text-base font-medium">

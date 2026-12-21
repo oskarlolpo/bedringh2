@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import type { Labrinth } from '@modrinth/api-client'
 import { createStripeElements } from '@modrinth/utils'
-import { loadStripe, type Stripe as StripsJs, type StripeElements } from '@stripe/stripe-js'
+import type { Stripe as StripsJs, StripeElements } from '@stripe/stripe-js'
 import { ref } from 'vue'
 
 import { useDebugLogger } from '../../composables/debug-logger'
@@ -30,19 +31,22 @@ const stripe = ref<StripsJs>()
 const elements = ref<StripeElements>()
 const error = ref(false)
 
-function handleError(error: Error) {
-	props.onError(error)
+function handleError(cause: unknown) {
 	error.value = true
+	props.onError(cause instanceof Error ? cause : new Error(String(cause)))
 }
 
-async function reload(paymentMethods: Stripe.PaymentMethod[]) {
+async function reload(paymentMethods: Labrinth.Billing.Internal.PaymentMethod[]) {
 	try {
 		elementsLoaded.value = 0
 		error.value = false
 
 		const result = await props.createSetupIntent()
 
-		stripe.value = await loadStripe(props.publishableKey)
+		const { loadStripe } = await import('@stripe/stripe-js/pure')
+		const loadedStripe = await loadStripe(props.publishableKey)
+		if (!loadedStripe) throw new Error('Failed to initialize Stripe.')
+		stripe.value = loadedStripe
 		const {
 			elements: newElements,
 			addressElement,
@@ -64,25 +68,31 @@ async function reload(paymentMethods: Stripe.PaymentMethod[]) {
 }
 
 async function submit(): Promise<boolean> {
+	if (!stripe.value || !elements.value || elementsLoaded.value !== 2) return false
+
 	emit('startLoading')
+	try {
+		const result = await stripe.value.confirmSetup({
+			elements: elements.value,
+			confirmParams: {
+				return_url: props.returnUrl,
+			},
+		})
 
-	const result = await stripe.value.confirmSetup({
-		elements: elements.value,
-		confirmParams: {
-			return_url: props.returnUrl,
-		},
-	})
+		debug(result)
 
-	debug(result)
-
-	const { error } = result
-
-	emit('stopLoading')
-	if (error && error.type !== 'validation_error') {
-		handleError(error.message)
-		return false
-	} else if (!error) {
+		if (result.error) {
+			if (result.error.type !== 'validation_error') {
+				handleError(new Error(result.error.message ?? 'Failed to add payment method.'))
+			}
+			return false
+		}
 		return true
+	} catch (err) {
+		handleError(err)
+		return false
+	} finally {
+		emit('stopLoading')
 	}
 }
 

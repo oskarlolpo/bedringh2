@@ -426,7 +426,7 @@
     "message": "Сборки, которые вы скрыли из вашей библиотеки на этом устройстве. Скрытые экземпляры не синхронизируются с вашим аккаунтом Modrinth."
   },
   "app.behavior-settings.hidden-instances.empty": {
-    "message": "Вы не скрыли ни одну сборку."
+    "message": "Вы не скрыли ни одну сборки."
   },
   "app.behavior-settings.hidden-instances.more-options": {
     "message": "Дополнительно"
@@ -655,7 +655,7 @@
     "message": "Экспорт завершён"
   },
   "app.export-modal.export-complete-description": {
-    "message": "{name} Успешно экспортирован."
+    "message": "{name} успешно экспортирован."
   },
   "app.export-modal.header": {
     "message": "Экспорт сборки"
@@ -685,7 +685,7 @@
     "message": "Количество сборок в боковой панели"
   },
   "app.features-settings.show-all-screenshots.description": {
-    "message": "Покажите кнопку на левой части панели для просмотра скриншотов всех ваших экземпляров."
+    "message": "Показывать кнопку на левой боковой панели для просмотра скриншотов из всех сборок."
   },
   "app.features-settings.show-all-screenshots.title": {
     "message": "Все скриншоты в боковой панели"
@@ -3573,7 +3573,7 @@
     "message": "Настройки песочницы"
   },
   "app.settings.sandbox.title": {
-    "message": "Сборки песочницы"
+    "message": "Сборки в песочнице"
   },
   "app.settings.sandbox.unavailable": {
     "message": "Изоляция недоступна на этой системе, поэтому сборки, которым требуется песочница, не запустятся: {reason}"
@@ -4981,7 +4981,7 @@
     "message": "Настройки"
   },
   "instance.settings.source.customize": {
-    "message": "Украсить"
+    "message": "Изменить"
   },
   "instance.settings.source.reset-to-defaults": {
     "message": "Сбросить"

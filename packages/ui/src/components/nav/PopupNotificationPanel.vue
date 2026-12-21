@@ -32,11 +32,13 @@
 					:progress-current="item.progressCurrent"
 					:progress-total="item.progressTotal"
 					@accept="handleToastAccept(item, item.onAccept)"
+					@review="handleToastReview(item)"
 					@decline="handleToastAction(item, item.onDecline)"
 					@dismiss="handleToastAction(item, item.onDismiss)"
 					@launch="handleToastAction(item, item.onLaunch)"
 					@open-actor="item.onOpenActor?.()"
 					@open-instance="handleToastAction(item, item.onOpenInstance)"
+					@delete="handleToastAction(item, item.onDelete)"
 				/>
 				<TransitionGroup
 					v-else-if="isDownloadNotification(item)"
@@ -73,7 +75,7 @@
 				/>
 				<div
 					v-else
-					class="flex w-full flex-col gap-3 overflow-hidden rounded-2xl bg-bg-raised shadow-xl border-surface-5 border-solid border p-4"
+					class="flex w-full flex-col gap-3 overflow-hidden rounded-2xl bg-bg-raised shadow-xl border-surface-5 border p-4"
 				>
 					<div class="flex flex-col gap-2 w-full">
 						<div class="flex items-center justify-between gap-2.5">
@@ -90,7 +92,7 @@
 										:class="{
 											'text-red': item.type === 'error',
 											'text-orange': item.type === 'warning',
-											'text-brand': item.type === 'download',
+											'text-green': item.type === 'download',
 											'text-contrast': item.type === 'success',
 											'text-blue':
 												!item.type ||
@@ -194,6 +196,7 @@ import {
 	type PopupNotificationButton,
 	type PopupNotificationProgressItem,
 	type PopupNotificationStandard,
+	type PopupNotificationToast,
 } from '../../providers'
 import ProgressBar from '../base/ProgressBar.vue'
 import NotificationToast from '../notifications/NotificationToast.vue'
@@ -212,7 +215,7 @@ const hasModalActive = computed(() => stackCount.value > 0)
 const notificationGroupStyle = computed(() => ({
 	zIndex: hasModalActive.value ? 100 + stackCount.value * 10 + 8 : 200,
 }))
-const activeToastActions = ref<Record<string, 'accept'>>({})
+const activeToastActions = ref<Record<string, 'accept' | 'review'>>({})
 
 const stopTimer = (n: PopupNotification) => popupNotificationManager.stopNotificationTimer(n)
 const setNotificationTimer = (n: PopupNotification) =>
@@ -309,6 +312,21 @@ async function handleToastAction(item: PopupNotification, action?: () => void | 
 	await action?.()
 }
 
+async function handleToastReview(item: PopupNotificationToast) {
+	if (toastActionLoading(item.id) != null || !item.onReview) return
+	const actionId = String(item.id)
+	popupNotificationManager.stopNotificationTimer(item)
+	activeToastActions.value = { ...activeToastActions.value, [actionId]: 'review' }
+	try {
+		await item.onReview()
+	} finally {
+		activeToastActions.value = Object.fromEntries(
+			Object.entries(activeToastActions.value).filter(([key]) => key !== actionId),
+		)
+		popupNotificationManager.setNotificationTimer(item)
+	}
+}
+
 async function handleToastAccept(item: PopupNotification, action?: () => void | Promise<void>) {
 	if (toastActionLoading(item.id) != null) return
 
@@ -335,13 +353,13 @@ function progressColorForType(type: PopupNotificationStandard['type']) {
 	} else if (type === 'warning') {
 		return 'orange'
 	} else if (type === 'download') {
-		return 'brand'
+		return 'green'
 	} else if (type === 'success') {
 		return 'green'
 	} else if (type === 'info') {
 		return 'blue'
 	}
-	return 'brand'
+	return 'green'
 }
 
 withDefaults(

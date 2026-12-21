@@ -264,7 +264,7 @@ onMounted(() => {
 						size="xl"
 						:label="formatMessage(messages.stop)"
 						:class="{ 'scale-100 opacity-100': playing }"
-						class="transition-all scale-75 origin-bottom opacity-0 card-shadow"
+						class="transition-all scale-75 origin-bottom opacity-0 shadow-card"
 						@click="(e) => stop(e, 'InstanceCard')"
 						@mouseenter="checkProcess"
 					>
@@ -295,7 +295,7 @@ onMounted(() => {
 						color="brand"
 						size="xl"
 						:label="formatMessage(messages.play)"
-						class="transition-all scale-75 group-hover:scale-100 group-focus-within:scale-100 origin-bottom opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 card-shadow"
+						class="transition-all scale-75 group-hover:scale-100 group-focus-within:scale-100 origin-bottom opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 shadow-card"
 						@click="(e) => play(e, 'InstanceCard')"
 						@mouseenter="checkProcess"
 					>

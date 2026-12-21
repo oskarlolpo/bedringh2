@@ -1,13 +1,9 @@
 use serde::{Deserialize, Serialize};
-use tauri::{Emitter, Manager, Runtime};
-use tauri_plugin_dialog::DialogExt;
+use tauri::{Manager, Runtime};
 use tauri_plugin_opener::OpenerExt;
 use theseus::{
     handler,
-    prelude::{
-        CommandPayload, DirectoryInfo, app_db_backup_dir,
-        debug_info::{DebugInfoExportProgress, export_debug_info as run_debug_info_export},
-    },
+    prelude::{CommandPayload, DirectoryInfo, app_db_backup_dir},
 };
 
 use crate::api::{Result, TheseusSerializableError};
@@ -17,19 +13,28 @@ use theseus::prelude::canonicalize;
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
-pub struct DebugInfoExports(DashMap<String, CancellationToken>);
-
-impl Default for DebugInfoExports {
-    fn default() -> Self {
-        Self(DashMap::new())
-    }
-}
+#[derive(Default)]
+pub struct DebugInfoExports(DashMap<(String, String), CancellationToken>);
 
 pub fn init<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("utils")
         .setup(|app, _api| {
             app.manage(DebugInfoExports::default());
             Ok(())
+        })
+        .on_event(|app, event| {
+            if let tauri::RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::Destroyed,
+                ..
+            } = event
+            {
+                for export in &app.state::<DebugInfoExports>().0 {
+                    if &export.key().0 == label {
+                        export.value().cancel();
+                    }
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_os,
@@ -227,59 +232,58 @@ pub(crate) fn tauri_convert_file_src(path: &Path) -> Result<Url> {
 
 #[tauri::command]
 pub async fn export_debug_info<R: Runtime>(
-    app: tauri::AppHandle<R>,
-    exports: tauri::State<'_, DebugInfoExports>,
-    export_id: Option<String>,
-) -> Result<Option<String>> {
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .set_file_name("bedringh-debug-info.zip")
-        .add_filter("ZIP archive", &["zip"])
-        .save_file(move |file_path| {
-            let _ = tx.send(file_path.and_then(|p| p.into_path().ok()));
-        });
-
-    let Some(export_path) = rx.await.ok().flatten() else {
-        return Ok(None);
-    };
-
-    let id = export_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    window: tauri::Window<R>,
+    state: tauri::State<'_, DebugInfoExports>,
+    id: String,
+    path: PathBuf,
+    instance_id: Option<String>,
+    on_progress: tauri::ipc::Channel<
+        theseus::debug_info::DebugInfoExportProgress,
+    >,
+) -> Result<bool> {
+    let key = (window.label().to_string(), id);
     let cancel = CancellationToken::new();
-    exports.0.insert(id.clone(), cancel.clone());
-
-    let app_handle = app.clone();
-    let export_result = run_debug_info_export(
-        export_path.clone(),
-        cancel,
-        move |progress: DebugInfoExportProgress| {
-            let _ = app_handle.emit("debug_info_export_progress", progress);
-        },
-    )
-    .await;
-
-    exports.0.remove(&id);
-
-    match export_result {
-        Ok(true) => Ok(Some(export_path.to_string_lossy().into_owned())),
-        Ok(false) => Ok(None),
-        Err(err) => Err(err.into()),
+    match state.0.entry(key.clone()) {
+        dashmap::mapref::entry::Entry::Vacant(entry) => {
+            entry.insert(cancel.clone());
+        }
+        dashmap::mapref::entry::Entry::Occupied(_) => {
+            return Err(std::io::Error::other(
+                "Debug info export is already running",
+            )
+            .into());
+        }
     }
+    let send_progress =
+        move |progress: theseus::debug_info::DebugInfoExportProgress| {
+            let _ = on_progress.send(progress);
+        };
+    let result = match instance_id {
+        Some(instance_id) => {
+            theseus::debug_info::export_instance_debug_info(
+                &instance_id,
+                path,
+                cancel,
+                send_progress,
+            )
+            .await
+        }
+        None => {
+            theseus::debug_info::export_debug_info(path, cancel, send_progress)
+                .await
+        }
+    };
+    state.0.remove(&key);
+    Ok(result?)
 }
 
 #[tauri::command]
-pub async fn cancel_debug_info_export(
-    exports: tauri::State<'_, DebugInfoExports>,
-    export_id: Option<String>,
-) -> Result<()> {
-    if let Some(id) = export_id {
-        if let Some(token) = exports.0.get(&id) {
-            token.cancel();
-        }
-    } else {
-        for entry in &exports.0 {
-            entry.value().cancel();
-        }
+pub fn cancel_debug_info_export<R: Runtime>(
+    window: tauri::Window<R>,
+    state: tauri::State<'_, DebugInfoExports>,
+    id: String,
+) {
+    if let Some(cancel) = state.0.get(&(window.label().to_string(), id)) {
+        cancel.cancel();
     }
-    Ok(())
 }

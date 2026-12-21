@@ -1,7 +1,7 @@
 /**
  * HTTP method types
  */
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'QUERY'
 
 /**
  * Options for making a request
@@ -28,6 +28,9 @@ export type RequestOptions = {
 	 * @default 'GET'
 	 */
 	method?: HttpMethod
+
+	/** Explicit response decoding for binary downloads. */
+	responseType?: 'blob'
 
 	/**
 	 * Request headers

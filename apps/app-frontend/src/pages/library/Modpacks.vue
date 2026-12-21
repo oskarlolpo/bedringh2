@@ -2,7 +2,7 @@
 import { computed, ref, watchEffect } from 'vue'
 
 import GridDisplay from '@/components/GridDisplay.vue'
-import { get_project_v3_many } from '@/helpers/cache.js'
+import { getProjectV3Many as get_project_v3_many } from '@/platform/app-lib/cache/commands'
 
 const props = defineProps({
 	instances: {

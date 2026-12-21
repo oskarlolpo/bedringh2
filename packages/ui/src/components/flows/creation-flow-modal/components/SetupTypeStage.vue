@@ -1,5 +1,5 @@
 <template>
-	<div class="flex flex-col gap-4">
+	<div class="flex flex-col gap-4" :aria-busy="ctx.navigating.value">
 		<span class="font-semibold text-contrast">
 			{{ formatMessage(messages.knownProjectPrompt) }}
 		</span>
@@ -11,12 +11,12 @@
 			searchable
 			show-search-icon
 			:show-chevron="false"
-			:disabled="ctx.finishDisabled.value"
+			:disabled="ctx.finishDisabled.value || ctx.navigating.value"
 			:search-placeholder="formatMessage(messages.searchProjectPlaceholder)"
 			:no-options-message="
 				searchLoading
 					? formatMessage(commonMessages.loadingLabel)
-					: formatMessage(messages.noResultsFound)
+					: formatMessage(commonMessages.noResultsFoundLabel)
 			"
 			:disable-search-filter="true"
 			@search-input="handleSearch"
@@ -28,7 +28,11 @@
 					<span>
 						{{
 							formatMessage(
-								isModpackOption(item.value) ? messages.installModpack : messages.createInstance,
+								isModpackOption(item.value)
+									? messages.installModpack
+									: ctx.flowType === 'instance'
+										? messages.createInstance
+										: commonMessages.continueButton,
 							)
 						}}
 					</span>
@@ -51,35 +55,32 @@
 		<template v-if="ctx.flowType === 'instance'">
 			<div class="flex flex-col gap-3">
 				<BigOptionButton
+					:disabled="ctx.navigating.value"
 					:icon="BoxesIcon"
 					:title="formatMessage(messages.customSetupTitle)"
 					:description="formatMessage(messages.customSetupDescription)"
 					@click="setSetupType('custom')"
 				/>
 				<BigOptionButton
+					:disabled="ctx.navigating.value"
 					:icon="CompassIcon"
 					:title="formatMessage(messages.modpackBaseTitle)"
 					:description="formatMessage(messages.modpackBaseDescription)"
 					@click="browseModpacks"
 				/>
 				<BigOptionButton
+					:disabled="ctx.navigating.value"
 					:icon="UploadIcon"
 					:title="formatMessage(messages.uploadModpackTitle)"
 					:description="formatMessage(messages.uploadModpackDescription)"
 					@click="triggerFileInput"
 				/>
 				<BigOptionButton
+					:disabled="ctx.navigating.value"
 					:icon="BoxImportIcon"
 					:title="formatMessage(messages.importInstanceTitle)"
 					:description="formatMessage(messages.importInstanceDescription)"
 					@click="ctx.setImportMode()"
-				/>
-				<BigOptionButton
-					:icon="ServerStackIcon"
-					title="Создать сервер"
-					description="Собственный сервер Minecraft: Paper, Purpur, Fabric, Spigot и др."
-					badge="NEW"
-					@click="setSetupType('server')"
 				/>
 			</div>
 		</template>
@@ -87,24 +88,37 @@
 		<template v-else>
 			<div class="flex flex-col gap-3">
 				<BigOptionButton
+					:disabled="ctx.navigating.value"
 					:icon="CompassIcon"
 					:title="formatMessage(messages.modpackBaseTitle)"
 					:description="formatMessage(messages.modpackBaseDescription)"
 					@click="browseModpacks"
 				/>
 				<BigOptionButton
-					:icon="UploadIcon"
-					:title="formatMessage(messages.uploadModpackTitle)"
-					:description="formatMessage(messages.uploadModpackDescription)"
-					@click="triggerFileInput"
-				/>
-				<BigOptionButton
+					:disabled="ctx.navigating.value"
 					:icon="BoxesIcon"
 					:title="formatMessage(messages.customSetupTitle)"
 					:description="formatMessage(messages.customSetupDescription)"
 					@click="setSetupType('custom')"
 				/>
 				<BigOptionButton
+					v-if="ctx.flowType === 'server-onboarding' || ctx.flowType === 'reset-server'"
+					v-tooltip="ctx.finishDisabled.value ? ctx.finishDisabledTooltip.value : undefined"
+					:disabled="ctx.navigating.value || ctx.finishDisabled.value"
+					:icon="AnvilIcon"
+					:title="formatMessage(curseforgeMessages.title)"
+					:description="formatMessage(curseforgeMessages.description)"
+					@click="ctx.setSetupType('curseforge')"
+				/>
+				<BigOptionButton
+					:disabled="ctx.navigating.value"
+					:icon="UploadIcon"
+					:title="formatMessage(messages.uploadModpackTitle)"
+					:description="formatMessage(messages.uploadModpackDescription)"
+					@click="triggerFileInput"
+				/>
+				<BigOptionButton
+					:disabled="ctx.navigating.value"
 					:icon="BoxIcon"
 					:title="formatMessage(messages.vanillaMinecraftTitle)"
 					:description="formatMessage(messages.vanillaMinecraftDescription)"
@@ -117,18 +131,17 @@
 
 <script setup lang="ts">
 import {
+	AnvilIcon,
 	BoxesIcon,
 	BoxIcon,
 	BoxImportIcon,
-	CloudIcon,
 	CompassIcon,
 	DownloadIcon,
 	RightArrowIcon,
-	ServerStackIcon,
 	UploadIcon,
 } from '@modrinth/assets'
 import { commonMessages, defineMessages, useVIntl } from '@modrinth/ui'
-import { computed, defineAsyncComponent, h, onMounted, ref, watch } from 'vue'
+import { computed, h, markRaw, onMounted, ref, watch } from 'vue'
 
 import { useDebugLogger } from '#ui/composables/debug-logger'
 
@@ -136,6 +149,7 @@ import { injectFilePicker } from '../../../../providers'
 import BigOptionButton from '../../../base/BigOptionButton.vue'
 import Combobox from '../../../base/Combobox.vue'
 import { injectCreationFlowContext } from '../creation-flow-context'
+import { curseforgeMessages } from '../curseforge'
 
 const debug = useDebugLogger('SetupTypeStage')
 const ctx = injectCreationFlowContext()
@@ -154,10 +168,6 @@ const messages = defineMessages({
 	searchProjectPlaceholder: {
 		id: 'creation-flow.modal.project.search.placeholder',
 		defaultMessage: 'Search mods, modpacks, and more...',
-	},
-	noResultsFound: {
-		id: 'creation-flow.modal.project.search.no-results',
-		defaultMessage: 'No results found',
 	},
 	installModpack: {
 		id: 'creation-flow.modal.project.search.install-modpack',
@@ -297,16 +307,14 @@ async function search(query: string) {
 		ctx.projectSearchOptions.value = results.hits.map((hit) => ({
 			label: hit.title,
 			value: hit.project_id,
-			icon: defineAsyncComponent(() =>
-				Promise.resolve({
-					setup: () => () =>
-						h('img', {
-							src: hit.icon_url,
-							alt: hit.title,
-							class: 'h-5 w-5 rounded',
-						}),
-				}),
-			),
+			icon: markRaw({
+				setup: () => () =>
+					h('img', {
+						src: hit.icon_url,
+						alt: hit.title,
+						class: 'h-5 w-5 rounded',
+					}),
+			}),
 		}))
 	} catch (error) {
 		debug('project search failed:', error)
@@ -337,7 +345,7 @@ watch(
 		if (!projectId) return
 		const hit = ctx.projectSearchHits.value[projectId]
 
-		if (ctx.flowType === 'instance') {
+		if (ctx.flowType === 'instance' || hit?.projectType !== 'modpack') {
 			void ctx.selectProject(projectId, hit?.projectType ?? 'mod')
 			return
 		}

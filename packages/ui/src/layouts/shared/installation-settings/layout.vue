@@ -4,8 +4,6 @@ import {
 	ArrowLeftRightIcon,
 	CircleAlertIcon,
 	DownloadIcon,
-	EyeIcon,
-	EyeOffIcon,
 	HammerIcon,
 	PencilIcon,
 	SaveIcon,
@@ -19,10 +17,12 @@ import { onBeforeRouteLeave } from 'vue-router'
 import Admonition from '#ui/components/base/Admonition.vue'
 import AutoLink from '#ui/components/base/AutoLink.vue'
 import Avatar from '#ui/components/base/Avatar.vue'
+import BulletDivider from '#ui/components/base/BulletDivider.vue'
 import { Button } from '#ui/components/base/buttons'
-import Chips from '#ui/components/base/Chips.vue'
 import Combobox from '#ui/components/base/Combobox.vue'
+import ComboboxSnapshotToggle from '#ui/components/base/ComboboxSnapshotToggle.vue'
 import PaperChannelBadge from '#ui/components/base/PaperChannelBadge.vue'
+import SegmentedControl from '#ui/components/base/tabs/SegmentedControl.vue'
 import ConfirmLeaveModal from '#ui/components/modal/ConfirmLeaveModal.vue'
 import { useDebugLogger } from '#ui/composables/debug-logger'
 import { defineMessages, useVIntl } from '#ui/composables/i18n'
@@ -47,6 +47,14 @@ const debug = useDebugLogger('InstallationSettingsLayout')
 const skipNonEssentialWarnings = computed(() => ctx.skipNonEssentialWarnings?.value ?? false)
 const availablePlatforms = computed(() =>
 	Array.isArray(ctx.availablePlatforms) ? ctx.availablePlatforms : ctx.availablePlatforms.value,
+)
+
+const isExternalModpackLink = computed(() => {
+	const link = ctx.modpack.value?.link
+	return typeof link === 'string' && link.startsWith('http')
+})
+const showInlineModpackVersion = computed(
+	() => !!ctx.modpack.value?.filename && !!ctx.modpack.value.versionNumber,
 )
 
 const confirmLeaveModal = ref<InstanceType<typeof ConfirmLeaveModal>>()
@@ -446,12 +454,12 @@ const messages = defineMessages({
 	},
 	reinstallModpackTitle: {
 		id: 'installation-settings.reinstall-modpack.title',
-		defaultMessage: 'Re-install modpack',
+		defaultMessage: 'Reinstall modpack',
 	},
 	reinstallModpackDescription: {
 		id: 'installation-settings.reinstall-modpack.description',
 		defaultMessage:
-			'Re-installing the modpack resets the {type} content to its original state, removing any mods or content you have added.',
+			'Reinstalling the modpack resets the {type} content to its original state, removing any mods or content you have added.',
 	},
 	editInstallationTitle: {
 		id: 'installation-settings.edit-installation.title',
@@ -518,10 +526,6 @@ const messages = defineMessages({
 		id: 'installation-settings.loader-version',
 		defaultMessage: '{loader} version',
 	},
-	searchGameVersionPlaceholder: {
-		id: 'installation-settings.search-game-version',
-		defaultMessage: 'Search game version...',
-	},
 	savingLabel: {
 		id: 'installation-settings.saving',
 		defaultMessage: 'Saving...',
@@ -586,7 +590,10 @@ const messages = defineMessages({
 				<span class="text-lg font-semibold text-contrast">
 					{{ formatMessage(commonMessages.installationInfoTitle) }}
 				</span>
-				<div class="flex flex-col gap-2.5 rounded-[20px] bg-surface-2 p-4">
+				<div
+					class="card-surface flex flex-col gap-2.5 rounded-[20px] border-surface-5 p-4"
+					:class="{ 'bg-surface-2': !ctx.isApp, 'shadow-none': ctx.isApp }"
+				>
 					<div
 						v-for="row in ctx.installationInfo.value"
 						:key="row.label"
@@ -611,9 +618,15 @@ const messages = defineMessages({
 					</span>
 					<div
 						v-if="ctx.modpack.value"
-						class="flex items-center gap-2.5 rounded-[20px] bg-surface-2 p-3"
+						class="card-surface flex items-center gap-2.5 rounded-[20px] border-surface-5 p-3"
+						:class="{ 'bg-surface-2': !ctx.isApp, 'shadow-none': ctx.isApp }"
 					>
-						<AutoLink :to="ctx.modpack.value.link" class="shrink-0">
+						<AutoLink
+							:to="ctx.modpack.value.link"
+							:target="isExternalModpackLink ? '_blank' : undefined"
+							:rel="isExternalModpackLink ? 'noopener noreferrer' : undefined"
+							class="shrink-0"
+						>
 							<Avatar
 								:src="ctx.modpack.value.iconUrl"
 								:alt="ctx.modpack.value.title"
@@ -626,17 +639,31 @@ const messages = defineMessages({
 							<div class="flex min-w-0 flex-col">
 								<AutoLink
 									:to="ctx.modpack.value.link"
+									:target="isExternalModpackLink ? '_blank' : undefined"
+									:rel="isExternalModpackLink ? 'noopener noreferrer' : undefined"
 									class="truncate font-semibold text-contrast"
 									:class="ctx.modpack.value.link ? 'hover:underline' : ''"
 								>
 									{{ ctx.modpack.value.title }}
 								</AutoLink>
-								<span v-if="ctx.modpack.value.filename" class="truncate text-sm text-secondary">
-									{{ ctx.modpack.value.filename }}
-								</span>
+								<div
+									v-if="ctx.modpack.value.filename"
+									class="flex min-w-0 items-center gap-1.5 text-sm text-secondary"
+								>
+									<span class="truncate">{{ ctx.modpack.value.filename }}</span>
+									<template v-if="showInlineModpackVersion">
+										<BulletDivider class="!mx-0 shrink-0" />
+										<span class="shrink-0 whitespace-nowrap">
+											{{ ctx.modpack.value.versionNumber }}
+										</span>
+									</template>
+								</div>
 							</div>
 							<div
-								v-if="ctx.modpack.value.owner || ctx.modpack.value.versionNumber"
+								v-if="
+									ctx.modpack.value.owner ||
+									(ctx.modpack.value.versionNumber && !showInlineModpackVersion)
+								"
 								class="flex items-center gap-2 text-sm text-secondary"
 							>
 								<AutoLink
@@ -657,10 +684,19 @@ const messages = defineMessages({
 									/>
 									<span class="font-medium">{{ ctx.modpack.value.owner.name }}</span>
 								</AutoLink>
-								<template v-if="ctx.modpack.value.owner && ctx.modpack.value.versionNumber">
+								<template
+									v-if="
+										ctx.modpack.value.owner &&
+										ctx.modpack.value.versionNumber &&
+										!showInlineModpackVersion
+									"
+								>
 									&middot;
 								</template>
-								<span v-if="ctx.modpack.value.versionNumber" class="font-medium">
+								<span
+									v-if="ctx.modpack.value.versionNumber && !showInlineModpackVersion"
+									class="font-medium"
+								>
 									{{ ctx.modpack.value.versionNumber }}
 								</span>
 							</div>
@@ -810,11 +846,10 @@ const messages = defineMessages({
 							<span class="font-semibold text-contrast">
 								{{ formatMessage(commonMessages.platformLabel) }}
 							</span>
-							<Chips
+							<SegmentedControl
 								v-model="form.selectedPlatform.value"
 								:items="availablePlatforms"
 								:format-label="formatLoaderLabel"
-								:capitalize="false"
 								:disabled-items="platformDisabledItems"
 								:disabled-tooltip="platformDisabledTooltip"
 								:aria-label="formatMessage(messages.selectPlatformAriaLabel)"
@@ -832,7 +867,7 @@ const messages = defineMessages({
 								searchable
 								sync-with-selection
 								:placeholder="formatMessage(commonMessages.selectVersionPlaceholder)"
-								:search-placeholder="formatMessage(messages.searchGameVersionPlaceholder)"
+								:search-placeholder="formatMessage(commonMessages.searchGameVersionPlaceholder)"
 								:display-value="
 									form.selectedGameVersion.value ||
 									formatMessage(commonMessages.selectVersionPlaceholder)
@@ -842,21 +877,11 @@ const messages = defineMessages({
 								@option-hover="ctx.onGameVersionHover?.($event)"
 							>
 								<template v-if="form.hasSnapshots.value" #dropdown-footer>
-									<button
+									<ComboboxSnapshotToggle
+										v-model="form.showSnapshots.value"
 										v-tooltip="ctx.isBusy.value ? ctx.busyMessage?.value : undefined"
-										class="flex w-full cursor-pointer items-center justify-center gap-1.5 border-0 border-t border-solid border-surface-5 bg-transparent py-3 text-center text-sm font-semibold text-secondary transition-colors hover:text-contrast"
 										:disabled="ctx.isBusy.value"
-										@mousedown.prevent
-										@click="form.showSnapshots.value = !form.showSnapshots.value"
-									>
-										<EyeOffIcon v-if="form.showSnapshots.value" class="size-4" />
-										<EyeIcon v-else class="size-4" />
-										{{
-											form.showSnapshots.value
-												? formatMessage(commonMessages.hideSnapshotsButton)
-												: formatMessage(commonMessages.showAllVersionsButton)
-										}}
-									</button>
+									/>
 								</template>
 							</Combobox>
 						</div>
@@ -958,7 +983,10 @@ const messages = defineMessages({
 					<span class="text-lg font-semibold text-contrast">
 						{{ formatMessage(commonMessages.installationInfoTitle) }}
 					</span>
-					<div class="flex flex-col gap-2.5 rounded-[20px] bg-surface-2 p-4">
+					<div
+						class="card-surface flex flex-col gap-2.5 rounded-[20px] border-surface-5 p-4"
+						:class="{ 'bg-surface-2': !ctx.isApp, 'shadow-none': ctx.isApp }"
+					>
 						<div
 							v-for="row in ctx.installationInfo.value"
 							:key="row.label"

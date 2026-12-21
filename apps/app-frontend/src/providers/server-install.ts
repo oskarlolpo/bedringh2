@@ -1,11 +1,12 @@
 import type { Labrinth } from '@modrinth/api-client'
-import type { AbstractPopupNotificationManager } from '@modrinth/ui'
-import { createContext } from '@modrinth/ui'
+import { type AbstractPopupNotificationManager, createContext } from '@modrinth/ui'
 import { type Ref, ref } from 'vue'
 import type { Router } from 'vue-router'
 
 import { handleSevereError } from '@/composables/use-error.js'
-import { trackEvent } from '@/helpers/analytics'
+import { enableInstanceSandbox } from '@/features/sandbox/enable-instance-sandbox'
+import { getServerAddress } from '@/features/servers/address'
+import { ensureManagedServerWorldExists } from '@/features/worlds/managed-server'
 import { get_project, get_project_v3, get_version } from '@/helpers/cache.js'
 import {
 	install_create_instance,
@@ -16,8 +17,7 @@ import {
 } from '@/helpers/install'
 import { edit, get, list } from '@/helpers/instance'
 import type { GameInstance } from '@/helpers/types'
-import { ensureManagedServerWorldExists, getServerAddress } from '@/helpers/worlds'
-import { start_join_server } from '@/helpers/worlds.ts'
+import { startJoinServer } from '@/platform/app-lib/worlds/commands'
 import type { AppEvents } from '@/providers/app-events'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,7 +31,7 @@ export interface ServerInstallContext {
 	startInstallingServer: (projectId: string) => void
 	stopInstallingServer: (projectId: string) => void
 	isServerInstalling: (projectId: string) => boolean
-	installServerProject: (serverProjectId: string) => Promise<void>
+	installServerProject: (serverProjectId: string, options?: { sandbox?: boolean }) => Promise<void>
 	playServerProject: (projectId: string) => Promise<void>
 	setInstallToPlayModal: (
 		ref: ModalRef<
@@ -109,7 +109,7 @@ export function createServerInstall(opts: {
 
 	async function joinServer(instanceId: string, serverAddress: string | null) {
 		if (!serverAddress) return
-		await start_join_server(instanceId, serverAddress)
+		await startJoinServer(instanceId, serverAddress)
 	}
 
 	async function findInstalledInstance(projectId: string) {
@@ -127,7 +127,7 @@ export function createServerInstall(opts: {
 			gameVersion,
 			loader: 'vanilla',
 			loaderVersion: null,
-			iconPath: project.icon_url ?? null,
+			iconPath: project.raw_icon_url ?? null,
 			link: {
 				type: 'server_project',
 				project_id: project.id,
@@ -164,11 +164,6 @@ export function createServerInstall(opts: {
 								action: async () => {
 									try {
 										await joinServer(project.id, serverAddress)
-										trackEvent('InstanceStart', {
-											loader: project.loader,
-											game_version: project.game_version,
-											source: 'ServerProject',
-										})
 									} catch (err) {
 										handleSevereError(err, { instanceId: project.id })
 									}
@@ -199,12 +194,7 @@ export function createServerInstall(opts: {
 								label: 'Launch game',
 								action: async () => {
 									try {
-										if (serverAddress) await start_join_server(instance.id, serverAddress)
-										trackEvent('InstanceStart', {
-											loader: instance.loader,
-											game_version: instance.game_version,
-											source: 'ServerProject',
-										})
+										if (serverAddress) await startJoinServer(instance.id, serverAddress)
 									} catch (err) {
 										handleSevereError(err, { instanceId: instance.id })
 									}
@@ -227,7 +217,7 @@ export function createServerInstall(opts: {
 	 * the server project id and link.version_id as the modpack content version id.
 	 * The modpack content version can be of the same server project, or from a different project.
 	 */
-	async function installServerProject(serverProjectId: string) {
+	async function installServerProject(serverProjectId: string, options?: { sandbox?: boolean }) {
 		const [project, projectV3] = await Promise.all([
 			get_project(serverProjectId, 'bypass'),
 			get_project_v3(serverProjectId, 'bypass'),
@@ -248,7 +238,7 @@ export function createServerInstall(opts: {
 				project_id: contentProjectId,
 				version_id: contentVersionId,
 				title: project.title,
-				icon_url: project.icon_url,
+				icon_url: project.raw_icon_url,
 			},
 			{
 				name: project.title,
@@ -264,6 +254,7 @@ export function createServerInstall(opts: {
 		)
 		const instanceId = installJobInstanceId(createJob)
 		if (!instanceId) return
+		if (options?.sandbox) await enableInstanceSandbox(instanceId)
 
 		await wait_for_install_job(opts.appEvents, createJob.job_id)
 		await ensureManagedServerWorldExists(instanceId, project.title, serverAddress)
@@ -350,11 +341,6 @@ export function createServerInstall(opts: {
 		// Join server
 		try {
 			await joinServer(instance.id, serverAddress)
-			trackEvent('InstanceStart', {
-				loader: instance.loader,
-				game_version: instance.game_version,
-				source: 'ServerProject',
-			})
 		} catch (err) {
 			handleSevereError(err, { instanceId: instance.id })
 		}

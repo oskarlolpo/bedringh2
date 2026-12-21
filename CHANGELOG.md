@@ -3,17 +3,44 @@
 ## [0.0.50] - 2026-12-21
 
 ### Changed
-- **База Modrinth App 0.24.2 → 0.25.0 (выборочный перенос без ломки привычных тулбаров):** перенесены ключевые исправления стабильности, безопасности и размеров модальных окон из `Modrinth App v0.25.0`, при этом сохранены привычные панели инструментов «Контента», «Файлов», «Миров», «Библиотеки» и все кастомные функции Bedringh.
-- **Унифицированные размеры модальных окон (`NewModal.vue`, `TabbedModal.vue`, `update-all-modal`, `ExportModal`, `game-settings-modal`, `servers-modal`, `managed-content-modal`, `content-updater-modal`):** перенесён PR `#8684` (`8619081`) — в `NewModal.vue` добавлены CSS-переменные `--modal-max-width` / `--modal-width` и единые ограничения по вьюпорту (`calc(100vw - 6rem)`, `calc(100dvh - 6rem)`), а в `TabbedModal.vue` добавлен проп `height`. Исправлен выход настроек и модальных окон за края экрана.
+- **Полный перенос базы Modrinth App 0.24.2 → 0.25.0:**
+  - Новая страница контента сборки (`features/instances/pages/ContentPage.vue`, `ContentToolbar`, `ContentTable`): раздельные вкладки `Mods` / `Resource packs` / `Data packs` / `Shaders`, пользовательские группы контента с drag-and-drop (`instance_content_groups`, миграция `20261202120000_instance-content-groups.sql`, 7 новых Tauri-команд `instance_get_content_list` и `instance_*_content_group*`), множественное выделение строк через `Ctrl+click` / `Cmd+click` / `Shift+click` (`content-table/row.vue`, `modified-selection.ts`).
+  - Новые страницы `Library` (`features/library/pages/library-page/index.vue`), `Discover` (`features/browse/pages/BrowsePage.vue`) и `Quickplay` (`features/instances/pages/quickplay-page/index.vue`).
+  - Новая вкладка `Troubleshooting` в настройках сборки (`features/instances/settings-modal/troubleshooting-settings.vue`) с экспортом списка контента и отладочной информации по конкретной сборке (`export_debug_info` с `instance_id` и прогрессом через `Channel`).
+  - Синхронизированы пакеты `@modrinth/ui`, `@modrinth/api-client`, `@modrinth/utils`, `packages/assets` (включая 51 новую иллюстрацию иконок сборок) и добавлены новые зависимости `v0.25.0`: `@dnd-kit/dom`, `@dnd-kit/vue`, `chart.js`, `colord`, `@floating-ui/vue`, `obscenity`, `motion-v`.
+  - Сохранены все кастомные функции Bedringh: Horizon + нативные `.hmod` (интегрированы в новый `ContentPage.vue`, `use-instance-content-manager.ts`, `use-content-mutations.ts`), Bedrock/GDK, KLauncher, TLauncher, Ely.by, Offline, Authlib Injector, Liquid Glass, Accent Color, Chibi-аватар и HD/анимированные скины и плащи (`skin-rendering.ts`, `use-ears-mod-features.ts`).
+  - Подключён `installTooltipDirective(app)` в `apps/app-frontend/src/main.js` и добавлены compatibility-обёртки для `ButtonStyled`, `Chips`, `StyledInput`, `resolveServerPlatform`, `getProjectV3Many` (`Modpacks.vue`, `Servers.vue`).
+- **Унифицированные размеры модальных окон (`NewModal.vue`, `TabbedModal.vue`, `update-all-modal`, `ExportModal`, `game-settings-modal`, `servers-modal`, `managed-content-modal`, `content-updater-modal`):** перенесён PR `#8684` (`8619081`) — единые ограничения по вьюпорту через `--modal-max-width` / `--modal-width`.
 
 ### Fixed
-- **Чёрный экран и зависание при переходе на страницу сборки (`pages/instance/layout.vue`, `NavTabs.vue`):** добавлен отсутствующий импорт `FolderOpenIcon` из `@modrinth/assets`, заменена некорректная запись в readonly `computed` (`instanceId.value = targetInstanceId` → `displayedInstanceRoute.value = to` в `onBeforeRouteUpdate`), добавлена защита `visible_tabs?.` и `(props.links ?? []).filter(...)` в `NavTabs.vue`.
-- **Модалка настроек после удаления сборки (`modrinth/code#8666`):** в `GeneralSettings.vue` и `pages/instance/components/settings-modal/general-settings.vue` добавлен вызов `closeModal?.()` при удалении сборки, чтобы окно настроек не оставалось открытым поверх главной страницы.
-- **Лишняя перекачка version JSON при каждом запуске (`modrinth/code#8649`):** в `refresh_installed_version_info` (`packages/app-lib/src/launcher/mod.rs`) флаг `force` изменён с `Some(true)` на `Some(false)`, чтобы лаунчер не перекачивал метаданные всех установленных версий при каждом старте.
-- **CI и Gradle на Windows (`packages/app-lib/build.rs`, `packages/modrinth-sandbox/build.rs`):** добавлен автоматический повтор при транзиентном сбое Gradle (`Timeout waiting to connect to the Gradle daemon` / `#8730`).
-- **Sandbox agent (`packages/modrinth-sandbox/agent/build.gradle`):** перенесён фикс `v0.25.0` (`#8694`) — отключён атрибут `addMultiReleaseAttribute` для `SandboxAgent.jar`.
-- **Локализация (`en-US`):** исправлена форма множественного числа для `app.instance.mods.projects-were-added` (`1 projects were added` → `1 project was added`).
-- **Очистка предупреждений (`launcher/horizon_mods.rs`):** устранено предупреждение `unused_assignments` на `by_id`.
+- **Счётчик контента при активных фильтрах (`modrinth/code#8717`):** в `packages/ui/src/layouts/shared/content-tab/layout.vue` плейсхолдер поиска теперь показывает количество отфильтрованных элементов (`visibleItems.value.length`), когда активен любой фильтр.
+- **Дата добавления мода (`modrinth/code#8719`):** в `packages/app-lib/src/state/instances/commands/list_content.rs` поле `date_added` теперь берёт `metadata.created()` с фоллбэком на `metadata.modified()` вместо одного `modified()`.
+- **Ошибки компиляции Rust после переноса `v0.25.0`:** в `packages/app-lib/src/api/instance/content_groups.rs` заменены 8 вызовов `anyhow::bail!` на `Err(ErrorKind::InputError(...).into())`; в `packages/app-lib/src/state/instance_types.rs` добавлены ветки `Bedrock` и `Horizon` в `ModLoader::display_name`.
+- **Чёрный экран и зависание при переходе на страницу сборки (`pages/instance/layout.vue`, `NavTabs.vue`):** добавлен отсутствующий импорт `FolderOpenIcon` из `@modrinth/assets`, заменена некорректная запись в readonly `computed` (`displayedInstanceRoute.value = to` в `onBeforeRouteUpdate`), добавлена защита `visible_tabs?.` и `(props.links ?? []).filter(...)` в `NavTabs.vue`.
+- **Модалка настроек после удаления сборки (`modrinth/code#8666`):** вызов `closeModal?.()` при удалении сборки.
+- **Лишняя перекачка version JSON при каждом запуске (`modrinth/code#8649`):** `force = Some(false)` в `refresh_installed_version_info`.
+- **CI и Gradle на Windows (`packages/app-lib/build.rs`, `packages/modrinth-sandbox/build.rs`):** `--project-cache-dir <OUT_DIR>/gradle-cache` (устраняет бесконечный цикл пересборки `tauri dev`) и автоповтор при сбое Gradle (`#8730`).
+- **Sandbox agent (`packages/modrinth-sandbox/agent/build.gradle`):** отключён атрибут `addMultiReleaseAttribute` (`#8694`).
+- **Локализация (`en-US`):** исправлена форма множественного числа для `app.instance.mods.projects-were-added`.
+- **Акцентные цвета и UI после переноса `v0.25.0`:**
+  - Возвращены `global.scss` (`index.html`), `omorphia.scss` (`packages/assets/index.ts`) и динамические `--color-brand-stroke` токены (`variables.scss`), чтобы не перетирались все 16 акцентных тем.
+  - Восстановлены корневые провайдеры (`provideInstanceCreation`, `provideInstanceLaunchState`, `provideSettingsActions`, `provideServerOnboardingFlow`, `provideServerInviteHandoff`) и смержен `creation-flow-context.ts`; исправлен опциональный `browseTransition` в `page-header/index.vue`.
+  - Исправлен чёрный экран на сборках (`use-managed-content-policy.ts`: `isQuarantined` → `isContentLocked`).
+  - Восстановлены акцентные цвета на бейдже «Бета» (`TabbedModal.vue`), кнопке «Играть» / метке `New instance` (`instance-item.vue`), счётчике активных загрузок (`download-manager-{bar,panel}.vue`).
+  - Исправлено наложение футера редактора иконок (`NewModal.vue`), перекрытие текста в `FloatingActionBar.vue` / `ContentSelectionBar.vue`, целые `cols`/`rows` в `terminal.ts`.
+- **Вкладка скинов:** восстановлен согласованный стек Bedringh (HD/анимированные скины, анимированные плащи и Ears), устранены падения `use-skin-preview-scene.ts` и `BakedSkinButton.vue`.
+- **Контент Bedrock и локальных серверов (`v0.25.0`):**
+  - В `BedrockContent.vue` добавлены обязательные `managed: ref(null)`, `links.version` и `persistKey` в `provideContentManager` (устранён краш `layout.vue:416:33`), а `toggleAddon`/`deleteAddon`/`installFromFile` переведены на `instance.value?.path`.
+  - `ServerView.vue` переведён на актуальный контракт `ContentManagerContext` (`v0.25.0`).
+- **Поиск контента и кнопки действий:**
+  - В `BrowseToolbar.vue` и `use-browse-view-state.ts` восстановлены круглые кнопки **Случайный проект** (кубик) и **Перевести страницу** (`useSearchTranslation`) справа от вкладок (`ToolbarTabs`), с автопереводом новых страниц и защитой от гонок.
+  - В `ButtonFrame.vue` и `ButtonGroup.vue` восстановлена явная рамка `border: 1px solid` на `.button-frame--outlined` (кнопки «Играть» / «Установить» / «Остановить») со стыковкой `-1px`.
+  - В `TabFrame.vue` стрелки прокрутки вкладок вынесены в отдельные `shrink-0` кнопки по бокам (устранён наезд стрелки на текст `Шейдеры`).
+  - В `pages/project/Index.vue` исправлена опечатка `messages.translateProject` → `messages.translatePage` (устранён краш при открытии случайного сервера).
+- **Стабильность переходов по страницам:**
+  - Убран `<KeepAlive>` внутри `<Suspense>` в `App.vue` (устранявший `Cannot read properties of null (reading 'parentNode')`).
+  - Добавлен `RouteErrorBoundary.vue` (`onErrorCaptured`) вокруг `<RouterView>`/`<Suspense>` с карточкой ошибки, пересозданием `<Suspense>` по `:key="epoch"` при повторе/переходе и `#fallback` спиннером.
+  - В `packages/ui/src/composables/i18n.ts` добавлена защитная проверка `descriptor` в `formatMessage`.
 
 ## [0.0.49] - 2026-12-18
 

@@ -153,7 +153,7 @@ const contentItems = computed<ContentItem[]>(() => {
 })
 
 async function toggleAddon(item: ContentItem) {
-	if (!props.instance?.path) return
+	if (!instance.value?.path) return
 	try {
 		const rawAddon = rawAddons.value.find((a) => a.folder_name === item.file_name)
 		const kind = rawAddon?.kind || 'behavior'
@@ -162,7 +162,7 @@ async function toggleAddon(item: ContentItem) {
 			rawAddon.is_enabled = targetState
 		}
 		await invoke('plugin:bedrock-addons|set_bedrock_addon_enabled', {
-			profilePath: props.instance.path,
+			profilePath: instance.value.path,
 			kind,
 			folderName: item.file_name,
 			enable: targetState,
@@ -174,13 +174,13 @@ async function toggleAddon(item: ContentItem) {
 }
 
 async function deleteAddon(item: ContentItem) {
-	if (!props.instance?.path) return
+	if (!instance.value?.path) return
 	try {
 		const rawAddon = rawAddons.value.find((a) => a.folder_name === item.file_name)
 		const kind = rawAddon?.kind || 'behavior'
 		rawAddons.value = rawAddons.value.filter((a) => a.folder_name !== item.file_name)
 		await invoke('plugin:bedrock-addons|delete_bedrock_addon', {
-			profilePath: props.instance.path,
+			profilePath: instance.value.path,
 			kind,
 			folderName: item.file_name,
 		})
@@ -191,7 +191,7 @@ async function deleteAddon(item: ContentItem) {
 }
 
 async function installFromFile() {
-	if (!props.instance?.path) return
+	if (!instance.value?.path) return
 	const files = await open({
 		multiple: true,
 		filters: [{ name: 'Bedrock Packs (*.mcpack, *.mcaddon, *.zip)', extensions: ['mcpack', 'mcaddon', 'zip'] }],
@@ -315,48 +315,47 @@ provideContentManager({
 	items: contentItems,
 	loading,
 	error: ref(null),
-	managedContent: ref(null),
-	isPackLocked: ref(false),
-	isBusy: ref(false),
-	isBulkOperating: ref(false),
-	contentTypeLabel: computed(() => 'Bedrock Add-ons'),
-	toggleEnabled: toggleAddon,
-	deleteItem: deleteAddon,
 	refresh: () => fetchAddons(true),
-	browse: handleBrowseContent,
-	uploadFiles: installFromFile,
-	hasUpdateSupport: true,
-	updateItem: async (id: string) => {
-		const item = contentItems.value.find((i) => i.id === id)
-		if (item) await updateBedrockAddon(item)
-	},
-	bulkUpdateItem: updateBedrockAddon,
-	bulkUpdateAll: bulkUpdateAllBedrock,
-	getOverflowOptions,
-	mapToTableItem: (item: ContentItem): ContentCardTableItem => {
-		const targetId = item.project?.id || item.id
-		const metaMap = instance.value?.path ? loadBedrockMetadataMap(instance.value.path) : {}
-		const cleanKey = (item.project?.title || item.file_name).replace(/§[0-9a-fk-or]/gi, '').trim().toLowerCase()
-		const meta = metaMap[cleanKey] || metaMap[item.file_name.toLowerCase()]
-		const memberLink = meta?.projectUrl || (item.owner?.name ? `https://www.curseforge.com/members/${encodeURIComponent(item.owner.name)}` : undefined)
-
-		return {
-			id: item.id,
-			project: item.project ?? { id: item.id, slug: item.id, title: item.file_name, icon_url: undefined },
-			projectLink: {
-				path: `/project/${encodeURIComponent(targetId)}`,
-				query: { i: instance.value?.path },
-			},
-			version: item.version,
-			enabled: item.enabled,
-			hasUpdate: item.has_update,
-			owner: item.owner
-				? {
-						...item.owner,
-						link: memberLink,
-					}
-				: undefined,
+	types: computed(() => ['mod', 'resourcepack']),
+	target: computed(() => ({
+		kind: 'instance' as const,
+		gameVersion: instance.value?.game_version ?? '',
+		loader: instance.value?.loader ?? 'bedrock',
+	})),
+	busy: ref(null),
+	permissions: () => ({ toggle: true, remove: true, changeVersion: false }),
+	canAdd: ref(true),
+	warn: () => null,
+	confirm: async () => 'unhandled',
+	skipOptionalConfirms: ref(false),
+	setEnabled: async (targets, enabled) => {
+		for (const item of targets) {
+			if (item.enabled !== enabled) await toggleAddon(item)
 		}
 	},
+	remove: async (targets) => {
+		for (const item of targets) {
+			await deleteAddon(item)
+		}
+	},
+	browse: handleBrowseContent,
+	upload: installFromFile,
+	managed: ref(null),
+	links: {
+		project: (item) => {
+			const targetId = item.project?.id || item.id
+			return {
+				path: `/project/${encodeURIComponent(targetId)}`,
+				query: { i: instance.value?.path },
+			}
+		},
+		version: () => undefined,
+		owner: (owner) =>
+			owner.name
+				? `https://www.curseforge.com/members/${encodeURIComponent(owner.name)}`
+				: undefined,
+	},
+	menu: (item) => getOverflowOptions(item) as any,
+	persistKey: instance.value?.path ? `bedrock:${instance.value.path}` : undefined,
 })
 </script>

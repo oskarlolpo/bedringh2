@@ -10,10 +10,12 @@ import './omorphia.scss'
 
 import _FourOhFourNotFound from './branding/404.svg?component'
 // Branding
+import _ModrinthHostingColorIcon from './branding/hosting-icon.svg?component'
 import _BrowserWindowSuccessIllustration from './branding/illustrations/browser-window-success.svg?component'
 import _InviteBackgroundIllustration from './branding/illustrations/invite-bg.webp?url'
 import _ModrinthIcon from './branding/logo.svg?component'
 import _ModrinthPlusIcon from './branding/modrinth-plus.svg?component'
+import _ModrinthPlusColorIcon from './branding/plus-icon.svg?component'
 import _AngryRinthbot from './branding/rinthbot/angry.webp'
 import _AnnoyedRinthbot from './branding/rinthbot/annoyed.webp'
 import _ConfusedRinthbot from './branding/rinthbot/confused.webp'
@@ -46,6 +48,7 @@ import _IntercomBubbleIcon from './external/illustrations/intercom_bubble_icon.p
 import _MinecraftServerIcon from './external/illustrations/minecraft_server_icon.png?url'
 import _InstagramIcon from './external/instagram.svg?component'
 import _KoFiIcon from './external/kofi.svg?component'
+import _LinuxIcon from './external/linux.svg?component'
 import _MastodonIcon from './external/mastodon.svg?component'
 import _OpenCollectiveIcon from './external/opencollective.svg?component'
 import _PatreonIcon from './external/patreon.svg?component'
@@ -54,6 +57,7 @@ import _PolygonIcon from './external/polygon.svg?component'
 import _RedditIcon from './external/reddit.svg?component'
 import _ReelsIcon from './external/reels.svg?component'
 import _SnapchatIcon from './external/snapchat.svg?component'
+import _TheGameAwardsIcon from './external/thegameawards.svg?component'
 import _ThreadsIcon from './external/threads.svg?component'
 import _TikTokIcon from './external/tiktok.svg?component'
 import _TumblrIcon from './external/tumblr.svg?component'
@@ -65,34 +69,17 @@ import _WindowsIcon from './external/windows.svg?component'
 import _YouTubeIcon from './external/youtube.svg?component'
 import _YouTubeGaming from './external/youtubegaming.svg?component'
 import _YouTubeShortsIcon from './external/youtubeshorts.svg?component'
-import _LinuxIcon from './external/linux.svg?component'
-import _PanelLeftCloseIcon from './icons/panel-left-close.svg?component'
-import _PanelLeftOpenIcon from './icons/panel-left-open.svg?component'
-import _PanelRightCloseIcon from './icons/panel-right-close.svg?component'
-import _PanelRightOpenIcon from './icons/panel-right-open.svg?component'
-import _ShredderIcon from './icons/shredder.svg?component'
 // Tag icon helpers - import maps from generated-icons
 import type { IconComponent } from './generated-icons'
 import { categoryIconMap, loaderIconMap } from './generated-icons'
-import _DoneIllustration from './illustrations/done.svg?component'
-import _EmptyIllustration from './illustrations/empty.svg?component'
-import _EmptyInboxIllustration from './illustrations/empty-inbox.svg?component'
-import _ErrorIllustration from './illustrations/error.svg?component'
-import _NoConnectionIllustration from './illustrations/no-connection.svg?component'
-import _NoCreditCardIllustration from './illustrations/no-credit-card.svg?component'
-import _NoDocumentsIllustration from './illustrations/no-documents.svg?component'
-import _NoGPSIllustration from './illustrations/no-gps.svg?component'
-import _NoImagesIllustration from './illustrations/no-images.svg?component'
-import _NoItemsCartIllustration from './illustrations/no-items-cart.svg?component'
-import _NoMessagesIllustration from './illustrations/no-messages.svg?component'
-import _NoSearchResultIllustration from './illustrations/no-search-result.svg?component'
-import _NoTasksIllustration from './illustrations/no-tasks.svg?component'
-
+import _ServerInviteFriendsIllustration from './illustrations/server-invite-friends.png?url'
 export const ModrinthIcon = _ModrinthIcon
 export const BrowserWindowSuccessIllustration = _BrowserWindowSuccessIllustration
 export const InviteBackgroundIllustration = _InviteBackgroundIllustration
 export const FourOhFourNotFound = _FourOhFourNotFound
 export const ModrinthPlusIcon = _ModrinthPlusIcon
+export const ModrinthHostingColorIcon = _ModrinthHostingColorIcon
+export const ModrinthPlusColorIcon = _ModrinthPlusColorIcon
 export const AngryRinthbot = _AngryRinthbot
 export const AnnoyedRinthbot = _AnnoyedRinthbot
 export const ConfusedRinthbot = _ConfusedRinthbot
@@ -143,34 +130,12 @@ export const USDCColorIcon = _USDCColorIcon
 export const VisaIcon = _VisaIcon
 export const IntercomBubbleIcon = _IntercomBubbleIcon
 export const MinecraftServerIcon = _MinecraftServerIcon
+export const ServerInviteFriendsIllustration = _ServerInviteFriendsIllustration
 export const LinuxIcon = _LinuxIcon
-export const PanelLeftCloseIcon = _PanelLeftCloseIcon
-export const PanelLeftOpenIcon = _PanelLeftOpenIcon
-export const PanelRightCloseIcon = _PanelRightCloseIcon
-export const PanelRightOpenIcon = _PanelRightOpenIcon
-export const ShredderIcon = _ShredderIcon
-
+export const TheGameAwardsIcon = _TheGameAwardsIcon
 export * from './generated-icons'
-export { TagCategoryZapIcon as BoltIcon } from './generated-icons'
-export { TagCategoryZapIcon as ZapIcon } from './generated-icons'
-export { TriangleAlertIcon as AlertTriangleIcon } from './generated-icons'
-export { TagCategoryGamepad2Icon as Gamepad2Icon } from './generated-icons'
 export { default as ClassicPlayerModel } from './models/classic-player.gltf?url'
 export { default as SlimPlayerModel } from './models/slim-player.gltf?url'
-
-export const DoneIllustration = _DoneIllustration
-export const EmptyIllustration = _EmptyIllustration
-export const EmptyInboxIllustration = _EmptyInboxIllustration
-export const ErrorIllustration = _ErrorIllustration
-export const NoConnectionIllustration = _NoConnectionIllustration
-export const NoCreditCardIllustration = _NoCreditCardIllustration
-export const NoDocumentsIllustration = _NoDocumentsIllustration
-export const NoGPSIllustration = _NoGPSIllustration
-export const NoImagesIllustration = _NoImagesIllustration
-export const NoItemsCartIllustration = _NoItemsCartIllustration
-export const NoMessagesIllustration = _NoMessagesIllustration
-export const NoSearchResultIllustration = _NoSearchResultIllustration
-export const NoTasksIllustration = _NoTasksIllustration
 
 export function getCategoryIcon(categoryName: string): IconComponent | undefined {
 	if (!categoryName) {

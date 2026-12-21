@@ -1,13 +1,15 @@
 import Fuse from 'fuse.js'
 import type { Ref } from 'vue'
-import { ref, watchSyncEffect } from 'vue'
+import { ref, watch, watchSyncEffect } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 export function useContentSearch<T>(
 	items: Ref<T[]>,
 	keys: string[],
-	options?: { threshold?: number; distance?: number },
+	options?: { threshold?: number; distance?: number; queryParam?: string },
 ) {
 	const searchQuery = ref('')
+	if (options?.queryParam) syncRefToRouteQuery(searchQuery, options.queryParam, '')
 	const fuse = new Fuse<T>([], {
 		keys,
 		threshold: options?.threshold ?? 0.4,
@@ -22,4 +24,24 @@ export function useContentSearch<T>(
 	}
 
 	return { searchQuery, search }
+}
+
+export function syncRefToRouteQuery<T extends string>(
+	value: Ref<T>,
+	param: string,
+	defaultValue: T,
+	isValid: (candidate: string) => candidate is T = (candidate): candidate is T => true,
+) {
+	const route = useRoute()
+	const router = useRouter()
+	const path = route.path
+	const initial = route.query[param]
+	if (typeof initial === 'string' && isValid(initial)) value.value = initial
+
+	watch(value, (next) => {
+		if (route.path !== path) return
+		router.replace({
+			query: { ...route.query, [param]: next === defaultValue ? undefined : next },
+		})
+	})
 }

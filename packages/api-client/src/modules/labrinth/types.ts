@@ -17,6 +17,8 @@ export namespace Labrinth {
 				loaders?: string[]
 			}
 
+			export type VersionType = 'release' | 'beta' | 'alpha'
+
 			export type ResolveContentRequest = {
 				project_id: string
 				version_id?: string | null
@@ -24,6 +26,8 @@ export namespace Labrinth {
 				selected?: ResolutionPreferences
 				target?: ResolutionPreferences
 				existing_project_ids?: string[]
+				/** Least stable version type to prefer. Omitted allows every version type. */
+				update_channel?: VersionType | null
 			}
 
 			export type ResolveContentPlan = {
@@ -65,6 +69,174 @@ export namespace Labrinth {
 
 	export namespace Billing {
 		export namespace Internal {
+			/** Raw Stripe objects serialized by async-stripe-shared in the billing backend. */
+			export type StripeObject = Record<string, unknown>
+
+			export type BillingAddress = {
+				city: string | null
+				country: string | null
+				line1: string | null
+				line2: string | null
+				postal_code: string | null
+				state: string | null
+			}
+
+			export type Customer = {
+				object: 'customer'
+				id: string
+				address: BillingAddress | null
+				balance: number | null
+				business_name: string | null
+				cash_balance: StripeObject | null
+				created: number
+				currency: string | null
+				customer_account: string | null
+				default_source: string | StripeObject | null
+				delinquent: boolean | null
+				description: string | null
+				discount: StripeObject | null
+				email: string | null
+				individual_name: string | null
+				invoice_credit_balance: Record<string, number> | null
+				invoice_prefix: string | null
+				invoice_settings: {
+					custom_fields: { name: string; value: string }[] | null
+					default_payment_method: string | PaymentMethod | null
+					footer: string | null
+					rendering_options: StripeObject | null
+				} | null
+				livemode: boolean
+				metadata: Record<string, string> | null
+				name: string | null
+				next_invoice_sequence: number | null
+				phone: string | null
+				preferred_locales: string[] | null
+				shipping: {
+					address: BillingAddress | null
+					carrier: string | null
+					name: string | null
+					phone: string | null
+					tracking_number: string | null
+				} | null
+				sources: StripeObject | null
+				subscriptions: StripeObject | null
+				tax: StripeObject | null
+				tax_exempt: 'none' | 'exempt' | 'reverse' | null
+				tax_ids: StripeObject | null
+				test_clock: string | StripeObject | null
+			}
+
+			export type PaymentMethodCard = {
+				brand: string
+				checks: {
+					address_line1_check: string | null
+					address_postal_code_check: string | null
+					cvc_check: string | null
+				} | null
+				country: string | null
+				description: string | null
+				display_brand: string | null
+				exp_month: number
+				exp_year: number
+				fingerprint: string | null
+				funding: string
+				generated_from: StripeObject | null
+				iin: string | null // typos:ignore
+				issuer: string | null
+				last4: string
+				networks: { available: string[]; preferred: string | null } | null
+				regulated_status: 'regulated' | 'unregulated' | null
+				three_d_secure_usage: { supported: boolean } | null
+				wallet: (StripeObject & { type: string; dynamic_last4: string | null }) | null
+			}
+
+			/** Method-specific Stripe payloads not interpreted by the billing client. */
+			export type PaymentMethodDetails = {
+				acss_debit: StripeObject | null
+				affirm: StripeObject | null
+				afterpay_clearpay: StripeObject | null
+				alipay: StripeObject | null
+				alma: StripeObject | null
+				amazon_pay: StripeObject | null
+				au_becs_debit: StripeObject | null
+				bacs_debit: StripeObject | null
+				bancontact: StripeObject | null
+				billie: StripeObject | null
+				bizum: StripeObject | null
+				blik: StripeObject | null
+				boleto: StripeObject | null
+				card: PaymentMethodCard | null
+				card_present: StripeObject | null
+				cashapp: StripeObject | null
+				crypto: StripeObject | null
+				custom: StripeObject | null
+				customer_balance: StripeObject | null
+				eps: StripeObject | null
+				fpx: StripeObject | null
+				giropay: StripeObject | null
+				grabpay: StripeObject | null
+				ideal: StripeObject | null
+				interac_present: StripeObject | null
+				kakao_pay: StripeObject | null
+				klarna: StripeObject | null
+				konbini: StripeObject | null
+				kr_card: StripeObject | null
+				link: { email: string | null; persistent_token: string | null } | null
+				mb_way: StripeObject | null
+				mobilepay: StripeObject | null
+				multibanco: StripeObject | null
+				naver_pay: StripeObject | null
+				nz_bank_account: StripeObject | null
+				oxxo: StripeObject | null
+				p24: StripeObject | null
+				pay_by_bank: StripeObject | null
+				payco: StripeObject | null
+				paynow: StripeObject | null
+				paypal: {
+					country: string | null
+					payer_email: string | null
+					payer_id: string | null
+				} | null
+				paypay: StripeObject | null
+				payto: StripeObject | null
+				pix: StripeObject | null
+				promptpay: StripeObject | null
+				revolut_pay: StripeObject | null
+				samsung_pay: StripeObject | null
+				satispay: StripeObject | null
+				scalapay: StripeObject | null
+				sepa_debit: StripeObject | null
+				sequra: StripeObject | null
+				sofort: StripeObject | null
+				sunbit: StripeObject | null
+				swish: StripeObject | null
+				twint: StripeObject | null
+				upi: StripeObject | null
+				us_bank_account: StripeObject | null
+				wechat_pay: StripeObject | null
+				zip: StripeObject | null
+			}
+
+			export type PaymentMethod = PaymentMethodDetails & {
+				object: 'payment_method'
+				id: string
+				type: keyof PaymentMethodDetails
+				allow_redisplay: 'always' | 'limited' | 'unspecified' | null
+				billing_details: {
+					address: BillingAddress | null
+					email: string | null
+					name: string | null
+					phone: string | null
+					tax_id: string | null
+				}
+				created: number
+				customer: string | Customer | null
+				customer_account: string | null
+				livemode: boolean
+				metadata: Record<string, string> | null
+				radar_options: StripeObject | null
+			}
+
 			export type PriceDuration = 'five-days' | 'monthly' | 'quarterly' | 'yearly'
 
 			export type SubscriptionStatus = 'provisioned' | 'unprovisioned'
@@ -76,12 +248,12 @@ export namespace Labrinth {
 				interval: PriceDuration
 				status: SubscriptionStatus
 				created: string
-				metadata?: SubscriptionMetadata
-				next_charge_tax_amount?: number | null
+				metadata: SubscriptionMetadata | null
+				next_charge_tax_amount: number | null
 			}
 
 			export type SubscriptionMetadata =
-				| { type: 'pyro'; id: string; region?: string }
+				| { type: 'pyro'; id: string; region: string | null }
 				| { type: 'medal'; id: string }
 
 			export type ChargeStatus =
@@ -133,7 +305,10 @@ export namespace Labrinth {
 
 			export type Price =
 				| { type: 'one-time'; price: number }
-				| { type: 'recurring'; intervals: Record<PriceDuration, number> }
+				| {
+						type: 'recurring'
+						intervals: Partial<Record<PriceDuration, number>>
+				  }
 
 			export type ProductPrice = {
 				id: string
@@ -162,6 +337,16 @@ export namespace Labrinth {
 				client_secret: string
 				tax: number
 				total: number
+			}
+
+			export type ResubscribePreview = {
+				subtotal: number
+				tax: number
+				total: number
+				currency_code: string
+				interval: PriceDuration | null
+				due: string
+				payment_method: PaymentMethod
 			}
 
 			export type AddPaymentMethodFlowResponse = {
@@ -204,8 +389,18 @@ export namespace Labrinth {
 			}
 
 			export type CreditRequest =
-				| { subscription_ids: string[]; days: number; send_email: boolean; message: string }
-				| { nodes: string[]; days: number; send_email: boolean; message: string }
+				| {
+						subscription_ids: string[]
+						days: number
+						send_email: boolean
+						message: string
+				  }
+				| {
+						nodes: string[]
+						days: number
+						send_email: boolean
+						message: string
+				  }
 				| { region: string; days: number; send_email: boolean; message: string }
 		}
 	}
@@ -276,27 +471,6 @@ export namespace Labrinth {
 				interval: PayoutInterval
 				currency_code: string | null
 				exchange_rate: number | null
-			}
-		}
-	}
-
-	export namespace Affiliate {
-		export namespace Internal {
-			export type AffiliateCode = {
-				id: string
-				created_at: string | null
-				created_by: string | null
-				affiliate: string
-				source_name: string
-			}
-
-			export type CreateRequest = {
-				affiliate?: string
-				source_name: string
-			}
-
-			export type PatchRequest = {
-				source_name: string
 			}
 		}
 	}
@@ -505,12 +679,6 @@ export namespace Labrinth {
 				project_downloads?: Metrics<ProjectDownloadsField, ProjectDownloadsFilters>
 				project_playtime?: Metrics<ProjectPlaytimeField, ProjectPlaytimeFilters>
 				project_revenue?: Metrics<ProjectRevenueField, ProjectRevenueFilters>
-				affiliate_code_clicks?: Metrics<AffiliateCodeClicksField, AffiliateCodeClicksFilters>
-				affiliate_code_conversions?: Metrics<
-					AffiliateCodeConversionsField,
-					AffiliateCodeConversionsFilters
-				>
-				affiliate_code_revenue?: Metrics<AffiliateCodeRevenueField, AffiliateCodeRevenueFilters>
 			}
 
 			export type Metrics<BucketBy, FilterBy> = {
@@ -548,12 +716,6 @@ export namespace Labrinth {
 
 			export type DownloadReason = 'standalone' | 'dependency' | 'modpack' | 'update'
 
-			export type AffiliateCodeClicksField = 'affiliate_code_id'
-
-			export type AffiliateCodeConversionsField = 'affiliate_code_id'
-
-			export type AffiliateCodeRevenueField = 'affiliate_code_id'
-
 			export type ProjectViewsFilters = {
 				domain?: string[]
 				site_path?: string[]
@@ -582,18 +744,6 @@ export namespace Labrinth {
 
 			export type ProjectRevenueFilters = {
 				user_id?: string[]
-			}
-
-			export type AffiliateCodeClicksFilters = {
-				affiliate_code_id?: string[]
-			}
-
-			export type AffiliateCodeConversionsFilters = {
-				affiliate_code_id?: string[]
-			}
-
-			export type AffiliateCodeRevenueFilters = {
-				affiliate_code_id?: string[]
 			}
 
 			export type FetchResponse = {
@@ -659,7 +809,7 @@ export namespace Labrinth {
 						status_to: Projects.v2.ProjectStatus
 				  }
 
-			export type AnalyticsData = ProjectAnalytics | AffiliateCodeAnalytics
+			export type AnalyticsData = ProjectAnalytics
 
 			export type ProjectAnalytics = {
 				source_project: string
@@ -704,27 +854,6 @@ export namespace Labrinth {
 				user_id?: string
 				revenue: string
 			}
-
-			export type AffiliateCodeAnalytics = {
-				source_affiliate_code: string
-			} & AffiliateCodeMetrics
-
-			export type AffiliateCodeMetrics =
-				| ({ metric_kind: 'clicks' } & AffiliateCodeClicks)
-				| ({ metric_kind: 'conversions' } & AffiliateCodeConversions)
-				| ({ metric_kind: 'revenue' } & AffiliateCodeRevenue)
-
-			export type AffiliateCodeClicks = {
-				clicks: number
-			}
-
-			export type AffiliateCodeConversions = {
-				conversions: number
-			}
-
-			export type AffiliateCodeRevenue = {
-				revenue: string
-			}
 		}
 	}
 
@@ -744,21 +873,22 @@ export namespace Labrinth {
 				username: string
 				password: string
 				challenge: string
+				app_session?: boolean
 			}
 
 			export type LoginResponse = {
 				session?: string
+				app_session?: string
 				flow?: string
 			}
 
 			export type Login2FARequest = {
 				code: string
 				flow: string
+				app_session?: boolean
 			}
 
-			export type Login2FAResponse = {
-				session: string
-			}
+			export type Login2FAResponse = AuthSessionResponse
 
 			export type CreateAccountRequest = {
 				username: string
@@ -767,11 +897,10 @@ export namespace Labrinth {
 				challenge: string
 				sign_up_newsletter?: boolean
 				account_consent?: boolean
+				app_session?: boolean
 			}
 
-			export type CreateAccountResponse = {
-				session: string
-			}
+			export type CreateAccountResponse = AuthSessionResponse
 
 			export type ValidateCreateAccountRequest = {
 				username: string
@@ -785,11 +914,22 @@ export namespace Labrinth {
 				challenge: string
 				sign_up_newsletter: boolean
 				account_consent?: boolean
+				app_session?: boolean
 			}
 
-			export type CreateOAuthAccountResponse = {
+			export type CreateOAuthAccountResponse = AuthSessionResponse
+
+			export type AuthSessionResponse = Omit<Sessions.v2.Session, 'session'> & {
 				session: string
+				app_session?: string
 			}
+
+			export type ExchangeLoginCodeRequest = {
+				code: string
+				verifier: string
+			}
+
+			export type ExchangeLoginCodeResponse = AuthSessionResponse
 
 			export type ResetPasswordRequest = {
 				username: string
@@ -828,6 +968,7 @@ export namespace Labrinth {
 			export type PasskeyAuthenticateFinishRequest = {
 				flow: string
 				credential: unknown
+				app_session?: boolean
 			}
 
 			export type PasskeyRenameRequest = {
@@ -841,6 +982,12 @@ export namespace Labrinth {
 			export type Globals = {
 				tax_compliance_thresholds: Record<string, number>
 				captcha_enabled: boolean
+				max_project_icon_size: number
+				max_user_icon_size: number
+				max_organization_icon_size: number
+				max_collection_icon_size: number
+				max_oauth_client_icon_size: number
+				max_gallery_image_size: number
 			}
 		}
 	}
@@ -1082,6 +1229,13 @@ export namespace Labrinth {
 		}
 
 		export namespace v3 {
+			export type ProjectVisibility = 'public' | 'unlisted' | 'private'
+
+			export type ReviewOutcome = 'never_reviewed' | 'approved' | 'rejected' | 'withheld'
+
+			/** A review outcome that can be assigned; a project can never return to `never_reviewed`. */
+			export type SetReviewOutcome = Exclude<ReviewOutcome, 'never_reviewed'>
+
 			export type ProjectType =
 				| 'mod'
 				| 'modpack'
@@ -1102,7 +1256,57 @@ export namespace Labrinth {
 				| 'client_or_server_prefers_both'
 				| 'unknown'
 
+			export type AutoApprovalCause =
+				| { kind: 'resubmission'; user_id: string }
+				| { kind: 'technical_review_no_details' }
+				| { kind: 'project_flags'; ruleset_id: string }
+				| { kind: 'scan_completed'; report_id: number; scan_id: string }
+				| { kind: 'rules_changed'; revision: number; user_id: string }
+				| { kind: 'moderator_technical_review_pass'; user_id: string }
+				| { kind: 'local_verdicts_updated'; user_id: string }
+				| { kind: 'global_verdicts_updated'; user_id: string }
+
+			export type ProjectDelta =
+				| { kind: 'created' }
+				| { kind: 'deleted' }
+				| { kind: 'auto_approval_cancelled' }
+				| {
+						kind: 'change_visibility'
+						from: ProjectVisibility
+						to: ProjectVisibility
+				  }
+				| { kind: 'change_in_review'; from: boolean; to: boolean }
+				| {
+						kind: 'change_review_outcome'
+						from: ReviewOutcome
+						to: ReviewOutcome
+						reason: ReviewOutcomeReason | null
+				  }
+				| {
+						kind: 'auto_approval_scheduled'
+						provenance: ApprovalProvenance
+						scheduled_for: string
+				  }
+
+			export type ReviewOutcomeReason =
+				| { type: 'by_user'; reason: string | null }
+				| { type: 'auto'; provenance: ApprovalProvenance }
+
+			export type ProjectHistoryEntry = {
+				id: number
+				project_id: string
+				done_by: string | null
+				occurred_at: string
+				delta: ProjectDelta
+			}
+
+			export type ApprovalProvenance = {
+				trigger: AutoApprovalCause
+				resolved_issue_ids: string[]
+			}
+
 			export type GalleryItem = {
+				id?: number
 				url: string
 				raw_url: string
 				featured: boolean
@@ -1116,6 +1320,83 @@ export namespace Labrinth {
 				platform: string
 				donation: boolean
 				url: string
+			}
+
+			export type NormalizedProjectNagKind =
+				| 'minecraft-title-clause'
+				| 'project-name-non-standard-text'
+				| 'project-name-profanity'
+				| 'project-name-slur'
+				| 'project-name-version'
+				| 'add-summary'
+				| 'project-summary-links'
+				| 'project-summary-matches-title'
+				| 'project-summary-non-english'
+				| 'project-summary-non-standard-text'
+				| 'project-summary-profanity'
+				| 'project-summary-slur'
+				| 'project-summary-spam'
+				| 'summary-special-formatting'
+				| 'summary-too-short'
+				| 'add-icon'
+				| 'feature-gallery-image'
+				| 'upload-gallery-image'
+				| 'gallery-text-non-standard'
+				| 'gallery-text-profanity'
+				| 'gallery-text-slur'
+				| 'add-description'
+				| 'adjacent-headers'
+				| 'description-ends-with-header'
+				| 'description-too-short'
+				| 'long-headers'
+				| 'missing-alt-text'
+				| 'project-description-matches-summary'
+				| 'project-description-non-english'
+				| 'project-description-non-standard-text'
+				| 'project-description-profanity'
+				| 'project-description-slur'
+				| 'project-description-spam'
+				| 'add-custom-license-details'
+				| 'select-license'
+				| 'add-links'
+				| 'add-links-server'
+				| 'link-validation'
+				| 'gpl-license-source-required'
+				| 'review-permissions'
+				| 'add-java-address'
+				| 'all-languages'
+				| 'select-compatibility'
+				| 'modpack-version-not-public'
+				| 'select-country'
+				| 'select-language'
+				| 'too-many-languages'
+				| 'all-tags-selected'
+				| 'multiple-resolution-tags'
+				| 'select-tags'
+				| 'too-many-tags'
+				| 'too-many-tags-server'
+				| 'select-environment'
+				| 'upload-version'
+				| 'check-disclosures'
+				| 'disclosures-special-formatting'
+				| 'moderator-feedback'
+
+			type ReplaceHyphensWithUnderscores<T extends string> = T extends `${infer Head}-${infer Tail}`
+				? `${Head}_${ReplaceHyphensWithUnderscores<Tail>}`
+				: T
+
+			export type ProjectNagKind = ReplaceHyphensWithUnderscores<NormalizedProjectNagKind>
+
+			export type ProjectNagSeverity = 'required' | 'warning' | 'suggestion'
+
+			export type ProjectNag = {
+				kind: ProjectNagKind
+				severity: ProjectNagSeverity
+				details: Record<string, unknown>
+			}
+
+			export type ProjectValidationResponse = {
+				nags: ProjectNag[]
 			}
 
 			export type Project = {
@@ -1134,6 +1415,9 @@ export namespace Labrinth {
 				queued?: string
 				status: v2.ProjectStatus
 				requested_status?: v2.ProjectStatus
+				visibility: ProjectVisibility
+				in_review: boolean
+				review_outcome: ReviewOutcome
 				license: {
 					id: string
 					name: string
@@ -1247,7 +1531,11 @@ export namespace Labrinth {
 				license_id?: string
 				slug?: string
 				status?: v2.ProjectStatus
+				review_reason?: string
 				requested_status?: v2.ProjectStatus | null
+				visibility?: ProjectVisibility
+				in_review?: boolean
+				review_outcome?: SetReviewOutcome
 				moderation_message?: string | null
 				moderation_message_body?: string | null
 				monetization_status?: v2.MonetizationStatus
@@ -1255,7 +1543,7 @@ export namespace Labrinth {
 				environment?: Environment
 
 				minecraft_server?: MinecraftServer
-				minecraft_java_server?: MinecraftJavaServer
+				minecraft_java_server?: Omit<MinecraftJavaServer, 'ping'>
 				minecraft_bedrock_server?: MinecraftBedrockServer
 				[key: string]: unknown
 			}
@@ -1308,7 +1596,7 @@ export namespace Labrinth {
 
 			export type TelemetryConsent = 'opt_in' | 'opt_out' | 'always_active'
 
-			export type AiUsage = 'code' | 'assets' | 'text' | 'functionality'
+			export type AiUsage = 'code' | 'assets' | 'text'
 
 			export type DisclosureLockStatus = 'unlocked' | 'cannot_disable' | 'fully_locked'
 
@@ -1322,6 +1610,10 @@ export namespace Labrinth {
 				| {
 						type: 'ai_content'
 						uses: AiUsage[]
+						note?: string | null
+				  }
+				| {
+						type: 'ai_functionality'
 						note?: string | null
 				  }
 				| {
@@ -1685,6 +1977,20 @@ export namespace Labrinth {
 				user_rating: number
 				version: number
 			}
+
+			export type UserLock = {
+				locked_by: string
+				reason: string
+				created: string
+			}
+
+			export type UserRestriction = {
+				removed_perms: number
+				reason: string | null
+				private_reason?: string
+				restricted_by?: string
+				updated: string
+			}
 		}
 
 		export namespace v2 {
@@ -1719,6 +2025,7 @@ export namespace Labrinth {
 			export type LayoutOption = 'grid' | 'rows'
 			export type FriendPrivacy = 'none' | 'mutual' | 'everyone'
 			export type InvitePrivacy = 'none' | 'friends' | 'everyone'
+			export type ActivityPrivacy = 'none' | 'friends'
 
 			export type AppearancePreferences = {
 				auto: boolean
@@ -1767,6 +2074,7 @@ export namespace Labrinth {
 				friend_privacy: FriendPrivacy
 				shared_instances_privacy: InvitePrivacy
 				hosting_access_privacy: InvitePrivacy
+				activity_privacy: ActivityPrivacy
 			}
 
 			export type DismissalPreferences = {
@@ -1807,6 +2115,7 @@ export namespace Labrinth {
 				id: string
 				username: string
 				avatar_url?: string
+				raw_avatar_url?: string
 				bio?: string
 				created: string
 				role: Role
@@ -1821,6 +2130,8 @@ export namespace Labrinth {
 				stripe_customer_id?: string
 				allow_friend_requests?: boolean
 				moderation_notes?: Common.ModerationNote | null
+				lock?: Common.UserLock
+				restriction?: Common.UserRestriction
 				github_id?: number
 				discord_id?: string
 				steam_id?: string
@@ -1894,6 +2205,11 @@ export namespace Labrinth {
 			}
 
 			export interface DonationPlatform {
+				short: string
+				name: string
+			}
+
+			export interface License {
 				short: string
 				name: string
 			}
@@ -2028,6 +2344,212 @@ export namespace Labrinth {
 		export namespace v3 {
 			export type ThreadType = 'report' | 'project' | 'direct_message'
 
+			export type TextTarget = {
+				original: string
+				suggestion?: string | null
+			}
+
+			export type OptionalTextTarget = {
+				original?: string | null
+				/** Omitted means no suggestion; null suggests removing the value. */
+				suggestion?: string | null
+			}
+
+			export type DisclosureMetadata<T extends Projects.v3.ProjectDisclosureType> = Omit<
+				Extract<Projects.v3.ProjectDisclosure, { type: T }>,
+				'type'
+			>
+
+			export type DisclosureMetadataTarget<T extends Projects.v3.ProjectDisclosureType> = {
+				original: DisclosureMetadata<T> | null
+				suggestion?: DisclosureMetadata<T> | null
+			}
+
+			export type ModifyDisclosureTarget = {
+				[T in Projects.v3.ProjectDisclosureType]: {
+					type: 'modify_project_disclosure'
+					value: {
+						disclosure_type: T
+						metadata: DisclosureMetadataTarget<T>
+					}
+				}
+			}[Projects.v3.ProjectDisclosureType]
+
+			export type VersionIssueTarget =
+				| { type: 'remove' }
+				| { type: 'modify_environment'; value: TextTarget }
+				| {
+						type: 'modify_game_versions'
+						value: { original: string[]; suggestion?: string[] | null }
+				  }
+				| {
+						type: 'modify_dependencies'
+						value: {
+							original: Versions.v3.Dependency[]
+							suggestion?: Versions.v3.Dependency[] | null
+						}
+				  }
+				| { type: 'modify_changelog'; value: TextTarget }
+				| { type: 'remove_additional_files'; value: { file_ids: string[] } }
+				| {
+						type: 'modify_additional_file_type'
+						value: {
+							file_id: string
+							filename: string
+							original?: Versions.v3.FileType | null
+							suggestion?: Versions.v3.FileType | null
+						}
+				  }
+
+			export type ThreadIssueTarget =
+				| { type: 'mark_addressed' }
+				| { type: 'modify_title'; value: TextTarget }
+				| { type: 'modify_slug'; value: TextTarget }
+				| { type: 'modify_summary'; value: TextTarget }
+				| { type: 'modify_description'; value: TextTarget }
+				| {
+						type: 'modify_license'
+						value: { license: TextTarget; url: TextTarget }
+				  }
+				| { type: 'modify_icon'; value: { original_url: string | null } }
+				| { type: 'remove_icon' }
+				| { type: 'remove_tags'; value: { tags: string[] } }
+				| { type: 'modify_links'; value: { links: Record<string, TextTarget> } }
+				| {
+						type: 'add_gallery_images'
+						value: { original_image_ids: number[]; auto_resolve: boolean }
+				  }
+				| {
+						type: 'modify_gallery_image'
+						value: {
+							image_id: number
+							original_url: string
+							name?: OptionalTextTarget | null
+							description?: OptionalTextTarget | null
+						}
+				  }
+				| {
+						type: 'remove_gallery_images'
+						value: {
+							image_ids: number[]
+							original_images?: { id: number; url: string; name?: string }[]
+						}
+				  }
+				| {
+						type: 'add_project_disclosures'
+						value: { disclosure_types: string[] }
+				  }
+				| {
+						type: 'remove_project_disclosures'
+						value: { disclosure_types: string[] }
+				  }
+				| ModifyDisclosureTarget
+				| {
+						type: 'modify_project_disclosure_note'
+						value: { disclosure_type: string; note: OptionalTextTarget }
+				  }
+				| {
+						type: 'version'
+						value: {
+							version_id: string
+							version_number: string
+							target: VersionIssueTarget
+						}
+				  }
+				| {
+						type: 'modify_team_member_role'
+						value: { team_id: string; user_id: string; role: TextTarget }
+				  }
+				| {
+						type: 'modify_server_languages'
+						value: { original: string[]; suggestion?: string[] | null }
+				  }
+				| {
+						type: 'modify_server_address'
+						value: {
+							platform: 'minecraft_java' | 'minecraft_bedrock'
+							address: TextTarget
+						}
+				  }
+				| { type: 'acknowledge'; value: { mode: 'checkbox' | 'reply' } }
+
+			export type NewThreadIssueFacet = { what: ThreadIssueTarget }
+
+			export type ThreadIssueLocation = {
+				field:
+					| 'title'
+					| 'slug'
+					| 'summary'
+					| 'icon'
+					| 'description'
+					| 'license'
+					| 'tags'
+					| 'links'
+					| 'gallery'
+					| 'disclosures'
+					| 'versions'
+					| 'members'
+					| 'server'
+					| 'permissions'
+				label?: { id: string; defaultMessage?: string }
+			}
+
+			/**
+			 * The backend stores `why` as an arbitrary JSON blob; this schema is interpreted by the frontend.
+			 * Fields are optional to support issues created before review metadata was added.
+			 */
+			export type ThreadIssueWhy = {
+				issue_id?: string
+				/**
+				 * this is to indicate where to show issue card if the issue facet(action) does not have a specific location.
+				 */
+				locations?: ThreadIssueLocation[]
+				title?: string
+				message?: string
+				custom?: { priority: string }
+				/**
+				 * this is the state of the issue, at creation time.used for re - rev
+				 */
+				selection?: {
+					toggle_ids: string[]
+					text_values: Record<string, string>
+					select_values: Record<string, string[]>
+				}
+			}
+
+			export type NewThreadIssue = {
+				why: ThreadIssueWhy
+				facets: [NewThreadIssueFacet, ...NewThreadIssueFacet[]]
+			}
+
+			export type NewThreadIssues = {
+				issues: [NewThreadIssue, ...NewThreadIssue[]]
+			}
+
+			export type ThreadIssueVerdict = 'open' | 'addressed' | 'resolved'
+
+			export type ThreadIssueFacet = {
+				id: string
+				what: ThreadIssueTarget
+				user_addressed: boolean
+				moderator_verified: boolean
+				verdict: ThreadIssueVerdict
+			}
+
+			export type ThreadIssue = {
+				id: string
+				created_by: string | null
+				created_at: string
+				why: ThreadIssueWhy
+				facets: ThreadIssueFacet[]
+				verdict: ThreadIssueVerdict
+			}
+
+			export type EditThreadIssueFacet = {
+				user_addressed?: boolean
+				moderator_verified?: boolean
+			}
+
 			export type MessageBody =
 				| {
 						type: 'text'
@@ -2042,8 +2564,21 @@ export namespace Labrinth {
 						old_status: Projects.v2.ProjectStatus
 				  }
 				| {
+						type: 'review_withdrawn'
+						new_status: Projects.v2.ProjectStatus
+						old_status: Projects.v2.ProjectStatus
+				  }
+				| {
+						type: 'auto_approval'
+						new_status: Projects.v2.ProjectStatus
+						old_status: Projects.v2.ProjectStatus
+						provenance?: Projects.v3.ApprovalProvenance
+				  }
+				| {
 						type: 'tech_review'
 						verdict: 'safe' | 'unsafe'
+						safe_issues?: number
+						unsafe_issues?: number
 				  }
 				| {
 						type: 'tech_review_entered'
@@ -2089,6 +2624,7 @@ export namespace Labrinth {
 				project_id: string | null
 				report_id: string | null
 				messages: ThreadMessage[]
+				issues: ThreadIssue[]
 				members: ThreadMember[]
 			}
 
@@ -2132,12 +2668,81 @@ export namespace Labrinth {
 				count?: number
 				offset?: number
 				all?: boolean
+				/** Only return reports on this item. */
+				item_id?: string
+			}
+		}
+	}
+
+	export namespace CopyrightArchives {
+		export namespace Internal {
+			export interface Metadata {
+				name: string
+				modrinth_metadata?: {
+					project_id: string
+					version_id: string
+					project_type: string
+				} | null
+				minecraft_metadata?: { version: string } | null
+				license: string
+				license_terms?: {
+					requires_source?: string | null
+					required_redistribution_license?: string[] | null
+					redistribution_allowed?: boolean | null
+					commercial_use_allowed?: boolean | null
+					attribution_required?: boolean | null
+				} | null
+			}
+			export interface Create extends Metadata {
+				files: { path: string; sha512: string }[]
+			}
+			export interface Replace extends Create {
+				id: string
+			}
+			export interface Archive extends Metadata {
+				id: string
+				modrinth_metadata: NonNullable<Metadata['modrinth_metadata']> | null
+				minecraft_metadata: NonNullable<Metadata['minecraft_metadata']> | null
+				license_terms: Required<NonNullable<Metadata['license_terms']>> | null
 			}
 		}
 	}
 
 	export namespace Moderation {
 		export namespace Internal {
+			export type OutcomeSchedule = {
+				project_id: string
+				blocked: boolean
+				outcome: 'approved' | 'withheld' | 'rejected' | null
+				deadline: string | null
+				phase: 'blocked' | 'unscheduled' | 'waiting' | 'due'
+			}
+			export type AutoApprovalDiagnostics = {
+				/** Scheduled review outcome of the current review, if it has one. */
+				schedule: OutcomeSchedule | null
+				/** Current checks only, not evidence of a successful scan or inference run. */
+				can_auto_approve: boolean
+				eligible_by_checks: boolean
+				in_review: boolean
+				outstanding_technical_review: boolean
+				blockers: (
+					| 'not_in_review'
+					| 'required_nags'
+					| 'project_flags'
+					| 'outstanding_technical_review'
+					| 'unresolved_thread_issues'
+				)[]
+				required_nags: Projects.v3.ProjectNag[]
+				project_flags: {
+					key: string
+					active: boolean
+					retain_when_resolved: boolean
+				}[]
+				unresolved_thread_issues: {
+					id: string
+					status: Threads.v3.ThreadIssueVerdict
+				}[]
+			}
 			export type Ownership =
 				| {
 						kind: 'user'
@@ -2152,13 +2757,21 @@ export namespace Labrinth {
 						icon_url: string | null
 				  }
 
-			export type ProjectsSort = 'oldest' | 'newest' | 'most_external_deps' | 'least_external_deps'
+			export type ProjectsSort =
+				| 'oldest'
+				| 'newest'
+				| 'oldest_initial'
+				| 'most_external_deps'
+				| 'least_external_deps'
+
+			/** `only` keeps projects in the tech review queue, `exclude` drops them, `including` ignores it. */
+			export type TechReviewFilter = 'only' | 'exclude' | 'including'
 
 			export type ProjectsRequest = {
 				count?: number
 				offset?: number
 				has_external_dependencies?: boolean
-				exclude_technical_review?: boolean
+				tech_review?: TechReviewFilter
 				query?: string
 				project_type?: string
 				sort?: ProjectsSort
@@ -2170,9 +2783,12 @@ export namespace Labrinth {
 				name: string
 				summary: string
 				icon_url: string | null
-				status: Projects.v2.ProjectStatus
-				requested_status: Projects.v2.ProjectStatus | null
+				visibility: 'public' | 'unlisted' | 'private'
+				in_review: boolean
+				review_outcome: 'never_reviewed' | 'approved' | 'rejected' | 'withheld'
+				effective_visibility: 'public' | 'unlisted' | 'private'
 				queued: string | null
+				initial_queued: string | null
 				published: string
 				updated: string
 				project_types: string[]
@@ -2183,6 +2799,105 @@ export namespace Labrinth {
 			export type ProjectsResponse = {
 				total: number
 				projects: QueueProject[]
+			}
+
+			export type ScheduledOutcome = NonNullable<OutcomeSchedule['outcome']>
+			/** Which queue to query. The scheduled queue only lists reviews with a scheduled outcome. */
+			export type QueueKind =
+				| { kind: 'in_review' }
+				| {
+						kind: 'scheduled'
+						/** Scheduled outcomes to include; empty or omitted includes every outcome. */
+						outcomes?: ScheduledOutcome[]
+				  }
+			export type QueueSubmissionKind = 'new' | 'resubmission'
+			/** Queue sort order. `scheduled_for_*` is only accepted for the scheduled queue. */
+			export type QueueSort =
+				| 'queued_asc'
+				| 'queued_desc'
+				| 'first_submitted_asc'
+				| 'first_submitted_desc'
+				| 'scheduled_for_asc'
+				| 'scheduled_for_desc'
+				| 'flags_asc'
+				| 'flags_desc'
+			/** Recently changed sort order, by change time. */
+			export type QueueOrder = 'oldest_first' | 'newest_first'
+
+			/** Filters shared by the queue and recently changed queries. */
+			export type ModerationProjectFilters = {
+				/** Searches name, slug, summary, description, owner, organization and project types. */
+				query?: string
+				project_types?: string[]
+				submission_kind?: QueueSubmissionKind
+				project_flags?: string[]
+				/** Defaults to `including`. */
+				tech_review?: TechReviewFilter
+				/**
+				 * Only these projects. Each entry may be a project ID or slug, as with
+				 * `GET /v3/projects?ids=`; empty includes every project.
+				 */
+				project_ids?: string[]
+			}
+
+			export type QueueRequest = ModerationProjectFilters & {
+				/** Defaults to the in review queue. */
+				queue?: QueueKind
+				/** Defaults to `scheduled_for_asc` for the scheduled queue and `queued_asc` otherwise. */
+				sort?: QueueSort
+				/** Number of projects to return; defaults to 100. Zero returns every matching project. */
+				limit?: number
+				offset?: number
+			}
+
+			export type QueueResponse = {
+				total: number
+				projects: (QueueProject & {
+					scheduled_for: string | null
+					scheduled_outcome: NonNullable<OutcomeSchedule['outcome']> | null
+				})[]
+			}
+
+			export type QueueIdsResponse = {
+				total: number
+				ids: string[]
+			}
+
+			export type ReviewOutcome = QueueProject['review_outcome']
+			export type ChangeSource = 'auto' | 'manual'
+
+			export type RecentlyChangedRequest = ModerationProjectFilters & {
+				source?: ChangeSource
+				/** Only changes to this review outcome. */
+				outcome?: ReviewOutcome
+				/** Only changes at or after this time; defaults to 3 days ago. */
+				changed_since?: string
+				/** Only changes made by these moderators; empty includes every change. */
+				changed_by?: string[]
+				/** Sorted by change time; defaults to newest first. */
+				order?: QueueOrder
+				/** Number of projects to return; defaults to 100. Zero returns every matching project. */
+				limit?: number
+				offset?: number
+			}
+
+			export type RecentlyChangedProject = QueueProject & {
+				changed_at: string
+				from: ReviewOutcome
+				to: ReviewOutcome
+				source: ChangeSource
+				/** Moderator who made the change, if it was manual. */
+				changed_by: string | null
+			}
+
+			export type RecentlyChangedResponse = {
+				total: number
+				projects: RecentlyChangedProject[]
+				/**
+				 * Every moderator who made a project's latest review change since `changed_since`,
+				 * keyed by user ID, whatever the other filters. Covers every `changed_by` in `projects`.
+				 */
+				users: Record<string, Users.v3.User>
 			}
 
 			export type ProjectIdsResponse = {
@@ -2203,6 +2918,8 @@ export namespace Labrinth {
 				expires_at?: string
 				expired?: boolean
 			}
+
+			export type LocksStatusResponse = Record<string, LockStatusResponse>
 
 			export type LockAcquireResponse = {
 				success: boolean
@@ -2238,6 +2955,12 @@ export namespace Labrinth {
 			export type ProjectJudgement = FlameJudgement | UnknownJudgement
 
 			export type ProjectJudgements = Record<string, ProjectJudgement>
+
+			export type RestrictUserRequest = {
+				removed_perms: number
+				reason?: string | null
+				private_reason?: string | null
+			}
 		}
 	}
 
@@ -2323,6 +3046,14 @@ export namespace Labrinth {
 			projects: string[]
 		}
 
+		export type CreateCollectionRequest = {
+			name: string
+			description?: string | null
+			projects?: string[]
+			// allows staff to create collections for other users
+			user_id?: string
+		}
+
 		export type EditCollectionRequest = {
 			name?: string
 			description?: string | null
@@ -2362,6 +3093,7 @@ export namespace Labrinth {
 			homePageProjects?: Projects.v2.Project[]
 			homePageSearch?: Search.v2.SearchResults
 			homePageNotifs?: Versions.v2.Version[]
+			prideProjectIds?: string[]
 			products?: Billing.Internal.Product[]
 
 			countries: ISO3166.Country[]
@@ -2426,6 +3158,14 @@ export namespace Labrinth {
 
 	export namespace TechReview {
 		export namespace Internal {
+			export type FlaggedProject = {
+				project_id: string
+				thread_id: string
+				status: Projects.v3.Project['status']
+				message_id: string
+				reviewed: string
+			}
+
 			export type DelphiRule = {
 				id: number
 				name: string
@@ -2462,6 +3202,7 @@ export namespace Labrinth {
 			export type GetRuleAffectedDetailsRequest = {
 				limit?: number
 				page?: number
+				processing_only?: boolean
 			}
 
 			export type GetRuleAffectedDetailsResponse = {
@@ -2742,8 +3483,15 @@ export namespace Labrinth {
 						old_status: Projects.v2.ProjectStatus
 				  }
 				| {
+						type: 'review_withdrawn'
+						new_status: Projects.v2.ProjectStatus
+						old_status: Projects.v2.ProjectStatus
+				  }
+				| {
 						type: 'tech_review'
 						verdict: 'safe' | 'unsafe'
+						safe_issues?: number
+						unsafe_issues?: number
 				  }
 				| {
 						type: 'tech_review_entered'
@@ -2802,6 +3550,7 @@ export namespace Labrinth {
 
 			export type ProjectReportResponse = {
 				project_report: ProjectReport | null
+				in_tech_review: boolean
 				thread: Thread
 			}
 		}

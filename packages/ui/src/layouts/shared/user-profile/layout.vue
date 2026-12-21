@@ -42,10 +42,41 @@
 		</NewModal>
 
 		<EditUserModal v-if="variant === 'web'" ref="editUserModal" :user="user" :user-id="userId" />
+		<LockUserModal
+			v-if="variant === 'web' && isAdminViewing"
+			ref="lockUserModal"
+			:user="user"
+			:user-id="userId"
+		/>
+		<ForcePasswordResetModal
+			v-if="variant === 'web' && isAdminViewing"
+			ref="forcePasswordResetModal"
+			:user="user"
+			:user-id="userId"
+		/>
+		<Reset2faModal
+			v-if="variant === 'web' && isAdminViewing"
+			ref="reset2faModal"
+			:user="user"
+			:user-id="userId"
+		/>
+		<RestrictUserModal
+			v-if="variant === 'web' && isStaffViewing"
+			ref="restrictUserModal"
+			:user="user"
+			:user-id="userId"
+		/>
+
+		<RevokeSessionsModal
+			v-if="variant === 'web' && isAdminViewing"
+			ref="revokeSessionsModal"
+			:user="user"
+		/>
 
 		<NewModal
 			v-if="variant === 'web' && isStaffViewing"
 			ref="userDetailsModal"
+			:width="'500px'"
 			:header="formatMessage(messages.userDetailsTitle)"
 		>
 			<div class="flex flex-col gap-3">
@@ -96,7 +127,7 @@
 								<span class="ml-1">(</span>
 								<button
 									type="button"
-									class="m-0 appearance-none border-0 bg-transparent p-0 font-[inherit] text-link disabled:cursor-wait disabled:opacity-70"
+									class="m-0 appearance-none border-0 bg-transparent p-0 font-[inherit] text-link hover:underline disabled:cursor-wait disabled:opacity-70"
 									:disabled="isLoadingGithubProfile"
 									@click="openGithubProfile"
 								>
@@ -176,8 +207,6 @@
 					:edit-profile-link="editProfileLink"
 					:is-modrinth-user="isModrinthUser"
 					:is-official-account="isOfficialAccount"
-					:show-affiliate-badge="isAdminViewing && isAffiliate"
-					:is-affiliate="isAffiliate"
 					:is-self="isSelf"
 					:is-admin="isAdminViewing"
 					:is-staff="isStaffViewing"
@@ -191,20 +220,27 @@
 					@copy-id="copyId"
 					@copy-permalink="copyPermalink"
 					@open-billing="openPath(`/admin/billing/${user.id}`)"
-					@toggle-affiliate="toggleAffiliate"
 					@open-info="openUserDetails"
 					@open-shared-instances="openPath(`/admin/shared-instances/${user.id}`)"
 					@open-analytics="
 						openPath(`/dashboard/analytics?user=${encodeURIComponent(user.username)}`)
 					"
 					@edit-user="editUserModal?.show()"
+					@toggle-lock="toggleLock"
+					@restrict="restrictUserModal?.show()"
+					@revoke-sessions="revokeSessionsModal?.show()"
+					@force-password-reset="forcePasswordResetModal?.show()"
+					@reset2fa="reset2faModal?.show()"
 				>
+					<template v-if="$slots['header-details']" #badges>
+						<slot name="header-details" :user="user" />
+					</template>
 					<template v-if="isModrinthUser" #summary>
 						<IntlFormatted :message-id="messages.officialAccountBio">
 							<template #support-link>
 								<a
 									href="https://support.modrinth.com"
-									class="text-link"
+									class="text-link hover:underline"
 									target="_blank"
 									rel="noopener noreferrer"
 								>
@@ -214,7 +250,7 @@
 							<template #email>
 								<a
 									href="mailto:support@modrinth.com"
-									class="text-link"
+									class="text-link hover:underline"
 									target="_blank"
 									rel="noopener noreferrer"
 								>
@@ -243,7 +279,7 @@
 
 				<EmptyState
 					v-if="showProjectsEmptyState"
-					type="empty"
+					:icon="BoxesIcon"
 					:heading="formatMessage(messages.profileNoProjectsLabel)"
 					:description="
 						isSelf ? formatMessage(messages.profileNoProjectsAuthDescription) : undefined
@@ -325,7 +361,7 @@
 
 				<EmptyState
 					v-if="showCollectionsEmptyState"
-					type="empty"
+					:icon="LibraryIcon"
 					:heading="formatMessage(messages.profileNoCollectionsLabel)"
 					:description="
 						isSelf ? formatMessage(messages.profileNoCollectionsAuthDescription) : undefined
@@ -341,8 +377,11 @@
 
 			<template #sidebar>
 				<div class="flex flex-col" :class="{ 'gap-4': variant === 'web' }">
-					<div v-if="sortedOrganizations.length > 0" :class="sidebarSectionClass">
-						<h2 class="m-0 mb-2 text-lg font-semibold text-contrast">
+					<div
+						v-if="sortedOrganizations.length > 0"
+						:class="[sidebarSectionClass, 'flex flex-col gap-3']"
+					>
+						<h2 class="m-0 text-lg font-semibold leading-none text-contrast">
 							{{ formatMessage(messages.profileOrganizations) }}
 						</h2>
 						<div class="flex flex-wrap gap-2">
@@ -381,7 +420,7 @@
 
 	<div v-else class="flex min-h-[24rem] items-center justify-center p-6">
 		<EmptyState
-			type="error"
+			:icon="UserXIcon"
 			:heading="formatMessage(messages.userNotFoundError)"
 			:description="formatMessage(messages.userLoadErrorDescription)"
 		>
@@ -398,6 +437,7 @@
 import type { Labrinth } from '@modrinth/api-client'
 import {
 	BanIcon,
+	BoxesIcon,
 	BoxIcon,
 	CheckIcon,
 	GlobeIcon,
@@ -405,6 +445,7 @@ import {
 	LinkIcon,
 	LockIcon,
 	SpinnerIcon,
+	UserXIcon,
 	XIcon,
 } from '@modrinth/assets'
 import {
@@ -448,6 +489,11 @@ import {
 } from '#ui/utils'
 
 import EditUserModal from './components/edit-user-modal.vue'
+import ForcePasswordResetModal from './components/force-password-reset-modal.vue'
+import LockUserModal from './components/lock-user-modal.vue'
+import Reset2faModal from './components/reset-2fa-modal.vue'
+import RestrictUserModal from './components/restrict-user-modal.vue'
+import RevokeSessionsModal from './components/revoke-sessions-modal.vue'
 import { blockedUsersQueryKey, injectUserProfile } from './providers'
 import { hasActivePride26Midas, hasPride26Badge, projectUserSorting } from './utils'
 
@@ -503,7 +549,7 @@ const router = useRouter()
 const { formatMessage } = useVIntl()
 const sidebarSectionClass = computed(() =>
 	props.variant === 'app'
-		? 'border-0 border-b-[1px] border-solid border-[--brand-gradient-border] p-4'
+		? 'border-0 border-b border-[--brand-gradient-border] p-4'
 		: 'card-surface p-4',
 )
 
@@ -670,6 +716,22 @@ const messages = defineMessages({
 		id: 'profile.block-user.error-description',
 		defaultMessage: 'An error occurred while blocking this user. Please try again.',
 	},
+	unlockUserSuccessTitle: {
+		id: 'profile.unlock-user.success-title',
+		defaultMessage: 'Account unlocked',
+	},
+	unlockUserSuccessDescription: {
+		id: 'profile.unlock-user.success-description',
+		defaultMessage: "{username}'s account has been unlocked.",
+	},
+	unlockUserErrorTitle: {
+		id: 'profile.unlock-user.error-title',
+		defaultMessage: 'Failed to unlock account',
+	},
+	unlockUserErrorDescription: {
+		id: 'profile.unlock-user.error-description',
+		defaultMessage: 'An error occurred while unlocking this account. Please try again.',
+	},
 })
 
 const canLoadProfile = computed(() => props.userId.length > 0)
@@ -824,7 +886,6 @@ function canSeeProjectStatus(project: Labrinth.Projects.v3.Project) {
 }
 
 const canSeeCollectionStatus = computed(() => isSelf.value || isStaffViewing.value)
-const isAffiliate = computed(() => Boolean((user.value?.badges ?? 0) & UserBadge.AFFILIATE))
 const hasMidas = computed(
 	() => Boolean((user.value?.badges ?? 0) & UserBadge.MIDAS) || hasActivePride26Midas(user.value),
 )
@@ -971,7 +1032,12 @@ async function retryQueries(): Promise<void> {
 
 const userDetailsModal = ref<ModalRef | null>(null)
 const editUserModal = ref<InstanceType<typeof EditUserModal> | null>(null)
+const lockUserModal = ref<InstanceType<typeof LockUserModal> | null>(null)
+const forcePasswordResetModal = ref<InstanceType<typeof ForcePasswordResetModal> | null>(null)
+const reset2faModal = ref<InstanceType<typeof Reset2faModal> | null>(null)
+const restrictUserModal = ref<InstanceType<typeof RestrictUserModal> | null>(null)
 const blockUserModal = ref<ModalRef | null>(null)
+const revokeSessionsModal = ref<InstanceType<typeof RevokeSessionsModal> | null>(null)
 const isBlockingUser = ref(false)
 const isUnblockingUser = ref(false)
 
@@ -1055,11 +1121,35 @@ async function unblockCurrentUser(): Promise<void> {
 	}
 }
 
-async function toggleAffiliate(): Promise<void> {
+async function toggleLock(): Promise<void> {
 	if (!user.value) return
-	await userProfile.patchUser(user.value.id, {
-		badges: user.value.badges ^ UserBadge.AFFILIATE,
-	})
-	await queryClient.invalidateQueries({ queryKey: ['user', props.userId] })
+
+	if (!user.value.lock) {
+		lockUserModal.value?.show()
+		return
+	}
+
+	const lockedUser = user.value
+	try {
+		await client.labrinth.moderation_internal.unlockUser(lockedUser.id)
+		await Promise.all(
+			[...new Set([props.userId, lockedUser.id])].map((id) =>
+				queryClient.invalidateQueries({ queryKey: ['user', id] }),
+			),
+		)
+		notificationManager.addNotification({
+			type: 'success',
+			title: formatMessage(messages.unlockUserSuccessTitle),
+			text: formatMessage(messages.unlockUserSuccessDescription, {
+				username: lockedUser.username,
+			}),
+		})
+	} catch {
+		notificationManager.addNotification({
+			type: 'error',
+			title: formatMessage(messages.unlockUserErrorTitle),
+			text: formatMessage(messages.unlockUserErrorDescription),
+		})
+	}
 }
 </script>

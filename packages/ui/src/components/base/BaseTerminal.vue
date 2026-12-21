@@ -1,9 +1,14 @@
 <template>
 	<div
-		class="card-surface flex h-full w-full flex-col bg-surface-2 overflow-hidden rounded-[20px]"
+		class="card-surface flex w-full flex-col bg-surface-2 overflow-hidden rounded-[20px]"
+		:class="minLogHeight ? 'min-h-min' : 'h-full min-h-0'"
 	>
-		<div ref="wrapperRef" class="relative min-h-0 flex-1 overflow-hidden pb-2 pt-1">
-			<div ref="containerRef" class="size-full" />
+		<div
+			ref="wrapperRef"
+			class="relative mb-2 mt-1 min-h-0 flex-1 overflow-hidden"
+			:style="{ minHeight: minLogHeight }"
+		>
+			<div ref="containerRef" class="absolute inset-0" />
 			<Transition name="terminal-loading-fade">
 				<div
 					v-if="loading"
@@ -20,7 +25,7 @@
 		<div
 			v-if="showInput"
 			ref="inputRef"
-			class="border-t border-solid border-b-0 border-x-0 border-surface-4 bg-surface-3 p-4"
+			class="shrink-0 border-t border-b-0 border-x-0 border-surface-4 bg-surface-3 p-4"
 		>
 			<Input
 				v-model="commandInput"
@@ -48,6 +53,7 @@ import { useTerminal } from '#ui/composables/terminal'
 const props = withDefaults(
 	defineProps<{
 		scrollback?: number
+		minLogHeight?: string
 		showInput?: boolean
 		disableInput?: boolean
 		disableInputTooltip?: string
@@ -57,7 +63,8 @@ const props = withDefaults(
 		loading?: boolean
 	}>(),
 	{
-		scrollback: 2000,
+		scrollback: Infinity,
+		minLogHeight: undefined,
 		showInput: false,
 		disableInput: false,
 		disableInputTooltip: undefined,

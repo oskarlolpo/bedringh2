@@ -5,12 +5,15 @@ import { type Component, computed } from 'vue'
 
 import { defineMessage, type MessageDescriptor, useVIntl } from '#ui/composables/i18n.ts'
 
+import Chip from '../base/Chip.vue'
 import TagItem from '../base/TagItem.vue'
+import type { ProjectSidebarVariant } from './sidebar-variant'
 
 const { formatMessage } = useVIntl()
 
 const props = defineProps<{
-	environment: Labrinth.Projects.v3.Environment
+	environment: Labrinth.Projects.v3.Environment | Labrinth.Projects.v3.Environment[]
+	variant?: ProjectSidebarVariant
 }>()
 
 type EnvironmentTag = {
@@ -86,12 +89,22 @@ const environmentTags: EnvironmentTag[] = [
 ]
 
 const tags = computed(() => {
-	return environmentTags.filter((x) => x.environments.includes(props.environment ?? 'unknown'))
+	const environments = Array.isArray(props.environment) ? props.environment : [props.environment]
+	return environmentTags.filter((tag) =>
+		environments.some((environment) => tag.environments.includes(environment)),
+	)
 })
 </script>
 <template>
-	<TagItem v-for="tag in tags" :key="`environment-tag-${tag.message.id}`">
-		<component :is="tag.icon" />
-		{{ formatMessage(tag.message) }}
-	</TagItem>
+	<template v-if="variant === 'browse'">
+		<Chip v-for="tag in tags" :key="`environment-chip-${tag.message.id}`" :icon="tag.icon">
+			{{ formatMessage(tag.message) }}
+		</Chip>
+	</template>
+	<template v-else>
+		<TagItem v-for="tag in tags" :key="`environment-tag-${tag.message.id}`">
+			<component :is="tag.icon" />
+			{{ formatMessage(tag.message) }}
+		</TagItem>
+	</template>
 </template>

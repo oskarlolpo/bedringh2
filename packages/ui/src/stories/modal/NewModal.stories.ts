@@ -1,4 +1,5 @@
 import type { StoryObj } from '@storybook/vue3-vite'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 
 import { Button } from '../../components/base/buttons'
@@ -30,6 +31,44 @@ export const Default: Story = {
 			</div>
 		`,
 	}),
+}
+
+export const CustomEscape: Story = {
+	render: () => ({
+		components: { NewModal, Button },
+		setup() {
+			const modalRef = ref<InstanceType<typeof NewModal> | null>(null)
+			const closeRequested = ref(false)
+			return { modalRef, closeRequested }
+		},
+		template: `
+			<div>
+				<Button @click="modalRef?.show()">Open Editor</Button>
+				<NewModal ref="modalRef" header="Editor" :on-escape="() => (closeRequested = true)">
+					<div v-if="closeRequested">
+						<p>Close the editor?</p>
+						<Button @click="closeRequested = false">Stay</Button>
+						<Button @click="modalRef?.hide()">Leave</Button>
+					</div>
+				</NewModal>
+			</div>
+		`,
+	}),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement)
+		const body = within(canvasElement.ownerDocument.body)
+		const trigger = canvas.getByRole('button', { name: 'Open Editor' })
+
+		await userEvent.click(trigger)
+		const dialog = within(await body.findByRole('dialog', { name: 'Editor' }))
+		await userEvent.keyboard('{Escape}')
+		await userEvent.click(await dialog.findByRole('button', { name: 'Stay' }))
+		await expect(body.getByRole('dialog', { name: 'Editor' })).toBeVisible()
+
+		await userEvent.keyboard('{Escape}')
+		await userEvent.click(await dialog.findByRole('button', { name: 'Leave' }))
+		await waitFor(() => expect(body.queryByRole('dialog', { name: 'Editor' })).toBeNull())
+	},
 }
 
 export const WithActions: Story = {
@@ -73,9 +112,9 @@ export const Stacked: Story = {
 				<NewModal ref="parentModalRef" header="Parent Modal">
 					<p>The child modal should appear above this surface and backdrop.</p>
 					<Button type="colored" color="brand" @click="openChildModal">Open Child Modal</Button>
-				</NewModal>
-				<NewModal ref="childModalRef" header="Child Modal" max-width="500px">
-					<p>This modal is the topmost layer.</p>
+					<NewModal ref="childModalRef" header="Child Modal" max-width="500px">
+						<p>This modal is the topmost layer.</p>
+					</NewModal>
 				</NewModal>
 			</div>
 		`,
@@ -227,6 +266,27 @@ export const NoPadding: Story = {
 					</template>
 				</NewModal>
 			</div>
+		`,
+	}),
+}
+
+export const InitialHeadingFocus: Story = {
+	render: () => ({
+		components: { NewModal, Button },
+		setup() {
+			const modalRef = ref<InstanceType<typeof NewModal> | null>(null)
+			const headingRef = ref<HTMLElement | null>(null)
+			const openModal = () => modalRef.value?.show()
+			const initialFocus = () => headingRef.value
+			return { modalRef, headingRef, openModal, initialFocus }
+		},
+		template: `
+			<Button type="colored" color="brand" @click="openModal">Open Modal with Heading Focus</Button>
+			<NewModal ref="modalRef" header="Review Updates" :initial-focus="initialFocus">
+				<h2 ref="headingRef" tabindex="-1" class="m-0 text-xl font-semibold">Review these updates</h2>
+				<p>Focus starts on this heading so the content can be read before the actions.</p>
+				<Button @click="modalRef?.hide()">Close</Button>
+			</NewModal>
 		`,
 	}),
 }

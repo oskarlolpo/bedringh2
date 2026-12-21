@@ -6,6 +6,175 @@ export class ArchonContentV1Module extends AbstractModule {
 		return 'archon_content_v1'
 	}
 
+	public async share(
+		serverId: string,
+		worldId: string,
+		configPaths: string[] = [],
+		options?: { timeout?: number; restart?: boolean },
+	): Promise<Archon.Content.v1.ShareWorldContentResponse> {
+		return this.client.request(
+			`/servers/${encodeURIComponent(serverId)}/worlds/${encodeURIComponent(worldId)}/content/share`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'POST',
+				timeout: options?.timeout ?? 600_000,
+				retry: false,
+				body: { config_paths: configPaths, restart: options?.restart },
+			},
+		)
+	}
+
+	public async getShareDiff(
+		serverId: string,
+		worldId: string,
+	): Promise<Archon.Content.v1.SharedInstancePublishDiff> {
+		return this.client.request(
+			`/servers/${encodeURIComponent(serverId)}/worlds/${encodeURIComponent(worldId)}/content/share/diff`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'GET',
+			},
+		)
+	}
+
+	/** GET /v1/:server_id/worlds/:world_id/content/share/files */
+	public async getShareableFiles(
+		serverId: string,
+		worldId: string,
+	): Promise<Archon.Content.v1.ShareableFilesResponse> {
+		return this.client.request(
+			`/servers/${encodeURIComponent(serverId)}/worlds/${encodeURIComponent(worldId)}/content/share/files`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'GET',
+			},
+		)
+	}
+
+	public async unshare(serverId: string, worldId: string): Promise<void> {
+		return this.client.request(
+			`/servers/${encodeURIComponent(serverId)}/worlds/${encodeURIComponent(worldId)}/content/share`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'DELETE',
+				retry: false,
+			},
+		)
+	}
+
+	/** GET /v1/:server_id/worlds/:world_id/content/groups */
+	public async getContentGroups(
+		serverId: string,
+		worldId: string,
+	): Promise<Archon.Content.v1.WorldContentGroup[]> {
+		return this.client.request<Archon.Content.v1.WorldContentGroup[]>(
+			`/servers/${serverId}/worlds/${worldId}/content/groups`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'GET',
+			},
+		)
+	}
+
+	/**
+	 * POST /v1/:server_id/worlds/:world_id/content/groups
+	 *
+	 * Creates the group at the top of its content type and moves the named addons into it.
+	 */
+	public async createContentGroup(
+		serverId: string,
+		worldId: string,
+		request: Archon.Content.v1.CreateWorldContentGroupRequest,
+	): Promise<Archon.Content.v1.WorldContentGroup> {
+		return this.client.request<Archon.Content.v1.WorldContentGroup>(
+			`/servers/${serverId}/worlds/${worldId}/content/groups`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'POST',
+				body: request,
+			},
+		)
+	}
+
+	/** PATCH /v1/:server_id/worlds/:world_id/content/groups/:group_id */
+	public async renameContentGroup(
+		serverId: string,
+		worldId: string,
+		groupId: string,
+		request: Archon.Content.v1.RenameWorldContentGroupRequest,
+	): Promise<void> {
+		await this.client.request<void>(
+			`/servers/${serverId}/worlds/${worldId}/content/groups/${encodeURIComponent(groupId)}`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'PATCH',
+				body: request,
+			},
+		)
+	}
+
+	/**
+	 * DELETE /v1/:server_id/worlds/:world_id/content/groups/:group_id
+	 *
+	 * The addons in the group are taken out of it.
+	 */
+	public async deleteContentGroup(
+		serverId: string,
+		worldId: string,
+		groupId: string,
+	): Promise<void> {
+		await this.client.request<void>(
+			`/servers/${serverId}/worlds/${worldId}/content/groups/${encodeURIComponent(groupId)}`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'DELETE',
+			},
+		)
+	}
+
+	/** PUT /v1/:server_id/worlds/:world_id/content/groups/order */
+	public async setContentGroupOrder(
+		serverId: string,
+		worldId: string,
+		request: Archon.Content.v1.SetWorldContentGroupOrderRequest,
+	): Promise<void> {
+		await this.client.request<void>(`/servers/${serverId}/worlds/${worldId}/content/groups/order`, {
+			api: 'archon',
+			version: 1,
+			method: 'PUT',
+			body: request,
+		})
+	}
+
+	/**
+	 * PUT /v1/:server_id/worlds/:world_id/content/groups/memberships
+	 *
+	 * Moves addons into a group, or out of their groups when `group_id` is absent.
+	 */
+	public async setContentGroupMemberships(
+		serverId: string,
+		worldId: string,
+		request: Archon.Content.v1.SetWorldContentGroupMembershipsRequest,
+	): Promise<void> {
+		await this.client.request<void>(
+			`/servers/${serverId}/worlds/${worldId}/content/groups/memberships`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'PUT',
+				body: request,
+			},
+		)
+	}
+
 	/** GET /v1/:server_id/worlds/:world_id/addons */
 	public async getAddons(
 		serverId: string,
@@ -13,6 +182,7 @@ export class ArchonContentV1Module extends AbstractModule {
 		options?: {
 			from_modpack?: boolean
 			disabled?: boolean
+			needs_side_type_review?: boolean
 			addons?: boolean
 			updates?: boolean
 		},
@@ -21,6 +191,8 @@ export class ArchonContentV1Module extends AbstractModule {
 		if (options?.from_modpack !== undefined)
 			params.set('from_modpack', String(options.from_modpack))
 		if (options?.disabled !== undefined) params.set('disabled', String(options.disabled))
+		if (options?.needs_side_type_review !== undefined)
+			params.set('needs_side_type_review', String(options.needs_side_type_review))
 		if (options?.addons !== undefined) params.set('addons', String(options.addons))
 		if (options?.updates !== undefined) params.set('updates', String(options.updates))
 		const query = params.toString()
@@ -105,6 +277,78 @@ export class ArchonContentV1Module extends AbstractModule {
 		})
 	}
 
+	/** POST /v1/:server_id/worlds/:world_id/addons/set-enabled-server */
+	public async setAddonEnabledServer(
+		serverId: string,
+		worldId: string,
+		request: Archon.Content.v1.SetAddonEnabledRequest,
+	): Promise<void> {
+		await this.client.request<void>(
+			`/servers/${serverId}/worlds/${worldId}/addons/set-enabled-server`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'POST',
+				body: request,
+			},
+		)
+	}
+
+	/** POST /v1/:server_id/worlds/:world_id/addons/set-enabled-player */
+	public async setAddonEnabledPlayer(
+		serverId: string,
+		worldId: string,
+		request: Archon.Content.v1.SetAddonEnabledRequest,
+	): Promise<void> {
+		await this.client.request<void>(
+			`/servers/${serverId}/worlds/${worldId}/addons/set-enabled-player`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'POST',
+				body: request,
+			},
+		)
+	}
+
+	/** POST /v1/:server_id/worlds/:world_id/addons/set-locked-side-toggle */
+	public async setAddonSideToggleLocked(
+		serverId: string,
+		worldId: string,
+		request: Archon.Content.v1.SetAddonSideToggleLockedRequest,
+	): Promise<void> {
+		await this.client.request<void>(
+			`/servers/${serverId}/worlds/${worldId}/addons/set-locked-side-toggle`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'POST',
+				body: request,
+			},
+		)
+	}
+
+	/**
+	 * POST /v1/:server_id/worlds/:world_id/addons/complete-side-type-review
+	 *
+	 * Clears the side review flag of the listed addons, or of every addon when none are listed.
+	 */
+	public async completeSideTypeReview(
+		serverId: string,
+		worldId: string,
+		request: Archon.Content.v1.CompleteSideTypeReviewRequest = {},
+	): Promise<void> {
+		await this.client.request<void>(
+			`/servers/${serverId}/worlds/${worldId}/addons/complete-side-type-review`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'POST',
+				body: request,
+			},
+		)
+	}
+
 	/** POST /v1/:server_id/worlds/:world_id/addons/delete-many */
 	public async deleteAddons(
 		serverId: string,
@@ -168,6 +412,21 @@ export class ArchonContentV1Module extends AbstractModule {
 			version: 1,
 			method: 'POST',
 		})
+	}
+
+	/** POST /v1/:server_id/worlds/:world_id/content/restore-client-files */
+	public async restoreClientFiles(
+		serverId: string,
+		worldId: string,
+	): Promise<Archon.Content.v1.RestoreClientFilesResponse> {
+		return this.client.request<Archon.Content.v1.RestoreClientFilesResponse>(
+			`/servers/${serverId}/worlds/${worldId}/content/restore-client-files`,
+			{
+				api: 'archon',
+				version: 1,
+				method: 'POST',
+			},
+		)
 	}
 
 	/** POST /v1/:server_id/worlds/:world_id/content/unlink-modpack */

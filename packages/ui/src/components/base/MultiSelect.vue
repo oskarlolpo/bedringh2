@@ -43,22 +43,21 @@
 					<span
 						v-for="tag in visibleTags"
 						:key="String(tag.value)"
-						class="inline-flex items-center gap-1 rounded-full border border-solid border-surface-5 bg-surface-4 px-2 py-1 text-sm font-medium transition-all hover:brightness-[115%]"
+						class="inline-flex items-center gap-1 rounded-full border border-surface-5 bg-surface-4 px-2 py-1 text-sm font-medium transition-all hover:brightness-[115%]"
 						:class="triggerType ? 'text-inherit' : 'text-primary'"
 						@click.stop="removeTag(tag.value)"
 					>
 						{{ tag.label }}
 						<XIcon class="size-3.5 shrink-0 text-secondary" />
 					</span>
-					<Menu
+					<FloatingMenu
 						v-show="overflowCount > 0"
-						:delay="{ hide: 50, show: 0 }"
-						no-auto-focus
-						:auto-hide="false"
-						@apply-show="popperOverflowTags = [...overflowTags]"
+						trigger="hover"
+						placement="top"
+						@open="popperOverflowTags = [...overflowTags]"
 					>
 						<span
-							class="inline-flex cursor-default select-none items-center rounded-full border border-solid border-surface-5 bg-surface-4 px-2 py-1 text-sm font-medium text-secondary"
+							class="inline-flex cursor-default select-none items-center rounded-full border border-surface-5 bg-surface-4 px-2 py-1 text-sm font-medium text-secondary"
 							@click.stop
 						>
 							+{{ overflowCount }}
@@ -68,7 +67,7 @@
 								<span
 									v-for="tag in overflowTags"
 									:key="String(tag.value)"
-									class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-solid border-surface-5 bg-surface-4 px-2.5 py-1 text-sm font-medium text-primary hover:brightness-[115%]"
+									class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-surface-5 bg-surface-4 px-2.5 py-1 text-sm font-medium text-primary hover:brightness-[115%]"
 									@click.stop="removeTag(tag.value)"
 								>
 									{{ tag.label }}
@@ -76,7 +75,7 @@
 								</span>
 							</div>
 						</template>
-					</Menu>
+					</FloatingMenu>
 					<span
 						v-if="selectedOptions.length === 0"
 						class="text-primary opacity-50 text-base font-medium"
@@ -107,12 +106,12 @@
 			</template>
 		</component>
 
-		<Teleport v-if="isClient" to="#teleports">
+		<Teleport v-if="isClient" :to="teleportTarget">
 			<Transition name="floating-expand">
 				<div
 					v-if="isOpen"
 					ref="dropdownRef"
-					class="fixed z-[9999] flex flex-col overflow-hidden rounded-[14px] bg-surface-4 border border-solid border-surface-5"
+					class="fixed z-[9999] flex flex-col overflow-hidden rounded-[14px] bg-surface-4 border border-surface-5"
 					:class="[
 						openDirection === 'up' ? 'shadow-[0_-25px_50px_-12px_rgb(0,0,0,0.25)]' : 'shadow-2xl',
 					]"
@@ -124,10 +123,7 @@
 					@keydown="handleDropdownKeydown"
 				>
 					<div class="empty:hidden">
-						<div
-							v-if="searchable"
-							class="px-0 border-0 border-solid border-b border-b-surface-5 flex"
-						>
+						<div v-if="searchable" class="px-0 border-0 border-b border-b-surface-5 flex">
 							<Input
 								ref="searchInputRef"
 								v-model="searchQuery"
@@ -155,7 +151,7 @@
 
 						<div
 							v-if="hasFilteredOptions || shouldShowSelectAll"
-							class="flex flex-col bg-surface-4 border-0 border-solid border-b border-b-surface-5 empty:hidden"
+							class="flex flex-col bg-surface-4 border-0 border-b border-b-surface-5 empty:hidden"
 						>
 							<div v-if="shouldShowSelectAll" class="sticky top-0 z-10 bg-surface-4">
 								<span
@@ -171,7 +167,7 @@
 								>
 									<span
 										v-if="checkboxPosition === 'left'"
-										class="w-5 h-5 rounded-md flex items-center justify-center border-[1px] border-solid shrink-0 checkbox-shadow"
+										class="w-5 h-5 rounded-md flex items-center justify-center border shrink-0 checkbox-shadow"
 										:class="[
 											isAllSelected
 												? 'bg-brand border-button-border text-brand-inverted'
@@ -196,7 +192,7 @@
 							</div>
 						</div>
 
-						<div v-if="$slots.top" class="border-0 border-b border-solid border-b-surface-5">
+						<div v-if="$slots.top" class="border-0 border-b border-b-surface-5">
 							<slot
 								name="top"
 								:model-value="modelValue"
@@ -209,7 +205,7 @@
 						<div
 							v-if="shouldShowSelectionActions && hasFilteredOptions"
 							ref="selectionActionsRef"
-							class="flex items-center justify-between gap-3 border-0 border-b border-solid border-b-surface-5 bg-surface-4 px-4 py-2.5 text-sm"
+							class="flex items-center justify-between gap-3 border-0 border-b border-b-surface-5 bg-surface-4 px-4 py-2.5 text-sm"
 						>
 							<span class="font-semibold text-secondary">{{ selectionActionsLabel }}</span>
 							<button
@@ -258,7 +254,7 @@
 									>
 										<div
 											v-if="isSectionHeader(item)"
-											class="flex items-center justify-between gap-3 text-sm font-semibold text-secondary border-t border-surface-5 border-solid border-0 group-first/option-container:border-t-0"
+											class="flex items-center justify-between gap-3 text-sm font-semibold text-secondary border-t border-surface-5 border-0 group-first/option-container:border-t-0"
 											:class="[
 												item.class,
 												shouldVirtualizeOptions ? 'h-10 px-4' : 'h-10 px-4 pb-1 pt-2',
@@ -267,7 +263,10 @@
 										>
 											<span class="min-w-0 truncate">{{ item.label }}</span>
 											<button
-												v-if="hasSelectableSectionHeaderOptions(item)"
+												v-if="
+													item.showSelectionActions !== false &&
+													hasSelectableSectionHeaderOptions(item)
+												"
 												type="button"
 												class="shrink-0 border-0 bg-transparent p-0 text-sm font-semibold text-secondary shadow-none transition-all hover:bg-transparent hover:text-contrast"
 												@click.stop="toggleSectionHeaderOptions(item)"
@@ -295,11 +294,11 @@
 											]"
 											tabindex="-1"
 											@click="toggleOption(item, $event)"
-											@mouseenter="!item.disabled && (focusedIndex = index)"
+											@mouseenter="handleOptionHover(item, index)"
 										>
 											<span
 												v-if="checkboxPosition === 'left'"
-												class="checkbox-shadow flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-[1px] border-solid"
+												class="checkbox-shadow flex h-5 w-5 shrink-0 items-center justify-center rounded-md border"
 												:class="
 													item.selected
 														? 'border-button-border bg-brand text-brand-inverted'
@@ -353,7 +352,7 @@
 					<template v-else>
 						<div
 							v-if="shouldShowSelectionActions"
-							class="flex items-center justify-between gap-3 border-0 border-b border-solid border-b-surface-5 px-4 py-2.5 text-sm"
+							class="flex items-center justify-between gap-3 border-0 border-b border-b-surface-5 px-4 py-2.5 text-sm"
 						>
 							<span class="font-semibold text-secondary">{{ selectionActionsLabel }}</span>
 							<button
@@ -399,7 +398,6 @@ import 'overlayscrollbars/overlayscrollbars.css'
 
 import { CheckIcon, ChevronLeftIcon, MinusIcon, SearchIcon, XIcon } from '@modrinth/assets'
 import { onClickOutside } from '@vueuse/core'
-import { Menu } from 'floating-vue'
 import Fuse from 'fuse.js'
 import { OverlayScrollbars, type PartialOptions } from 'overlayscrollbars'
 import {
@@ -415,6 +413,8 @@ import {
 } from 'vue'
 
 import { useVirtualScroll } from '../../composables/virtual-scroll'
+import { dismissTooltip } from '../../providers/tooltip'
+import FloatingMenu from '../floating/FloatingMenu.vue'
 import ButtonFrame from './buttons/ButtonFrame.vue'
 import type {
 	ButtonElementHandle,
@@ -438,6 +438,7 @@ export interface MultiSelectSectionHeader {
 	label: string
 	key?: string
 	class?: string
+	showSelectionActions?: boolean
 }
 
 export type MultiSelectItem<T> = MultiSelectOption<T> | MultiSelectSectionHeader
@@ -459,6 +460,10 @@ type ViewportRect = {
 	height: number
 	offsetTop: number
 	offsetLeft: number
+}
+type DropdownSize = {
+	width: number
+	height: number
 }
 
 const DROPDOWN_VIEWPORT_MARGIN = 8
@@ -508,6 +513,10 @@ const props = withDefaults(
 		dropdownWidth?: string | number
 		/** Minimum width for the teleported dropdown */
 		dropdownMinWidth?: string | number
+		/** Edge of the trigger to align the dropdown with before viewport clamping */
+		dropdownAlign?: 'left' | 'right'
+		/** Keep the dropdown's opening horizontal position while it remains open */
+		lockDropdownHorizontalPosition?: boolean
 		forceDirection?: 'up' | 'down'
 		noOptionsMessage?: string
 		noResultsMessage?: string
@@ -548,6 +557,7 @@ const emit = defineEmits<{
 	open: []
 	close: []
 	searchInput: [query: string]
+	optionHover: [value: T]
 }>()
 
 const slots = useSlots()
@@ -567,6 +577,12 @@ const triggerButtonProps = computed(() =>
 const isOpen = ref(false)
 const searchQuery = ref('')
 const focusedIndex = ref(-1)
+
+function handleOptionHover(item: { value: T; disabled?: boolean }, index: number) {
+	if (item.disabled) return
+	focusedIndex.value = index
+	emit('optionHover', item.value)
+}
 const containerRef = ref<HTMLElement>()
 const triggerRef = ref<HTMLElement | ButtonElementHandle>()
 const triggerElement = computed<HTMLElement | undefined>(() => {
@@ -575,6 +591,13 @@ const triggerElement = computed<HTMLElement | undefined>(() => {
 	return 'element' in trigger ? (trigger.element ?? undefined) : trigger
 })
 const dropdownRef = ref<HTMLElement>()
+const dropdownDocument = shallowRef<Document>()
+const teleportTarget = computed(
+	() =>
+		dropdownDocument.value?.body ??
+		containerRef.value?.ownerDocument.body ??
+		(typeof document !== 'undefined' ? document.body : 'body'),
+)
 const optionsScrollbarRef = ref<HTMLElement>()
 const optionsContainerRef = ref<HTMLElement>()
 const selectionActionsRef = ref<HTMLElement>()
@@ -583,6 +606,16 @@ const rafId = ref<number | null>(null)
 const tagsContainerRef = ref<HTMLElement>()
 const optionsOverlayScrollbars = ref<OverlayScrollbarsInstance | null>(null)
 const lastSelectionActionsHeight = ref(0)
+let listenerWindow: Window | undefined
+let stopOutsideClick: (() => void) | undefined
+
+function getDropdownDocument() {
+	return dropdownDocument.value ?? containerRef.value?.ownerDocument ?? document
+}
+
+function getDropdownWindow() {
+	return getDropdownDocument().defaultView ?? window
+}
 
 const dropdownStyle = ref({
 	top: '0px',
@@ -590,6 +623,7 @@ const dropdownStyle = ref({
 	width: '0px',
 	minWidth: '0px',
 })
+const lockedDropdownLeft = ref<number | null>(null)
 
 const openDirection = ref<'down' | 'up'>('down')
 const hasCustomInputContent = computed(() => Boolean(slots['input-content']))
@@ -905,7 +939,7 @@ async function calculateVisibleTags() {
 
 function determineOpenDirection(
 	triggerRect: DOMRect,
-	dropdownRect: DOMRect,
+	dropdownRect: DropdownSize,
 	viewport: ViewportRect,
 ): 'up' | 'down' {
 	if (props.forceDirection) return props.forceDirection
@@ -924,7 +958,7 @@ function determineOpenDirection(
 
 function calculateVerticalPosition(
 	triggerRect: DOMRect,
-	dropdownRect: DOMRect,
+	dropdownRect: DropdownSize,
 	direction: 'up' | 'down',
 	viewport: ViewportRect,
 ): number {
@@ -938,25 +972,25 @@ function calculateVerticalPosition(
 
 function calculateHorizontalPosition(
 	triggerRect: DOMRect,
-	dropdownRect: DOMRect,
+	dropdownRect: DropdownSize,
 	viewport: ViewportRect,
 ): number {
 	const minLeft = viewport.offsetLeft + DROPDOWN_VIEWPORT_MARGIN
 	const maxRight = viewport.offsetLeft + viewport.width - DROPDOWN_VIEWPORT_MARGIN
-	let left = triggerRect.left + viewport.offsetLeft
+	const left =
+		(props.dropdownAlign === 'right' ? triggerRect.right - dropdownRect.width : triggerRect.left) +
+		viewport.offsetLeft
 
-	if (left + dropdownRect.width > maxRight) {
-		left = Math.max(minLeft, maxRight - dropdownRect.width)
-	}
-	return left
+	return Math.max(minLeft, Math.min(left, maxRight - dropdownRect.width))
 }
 
 function getViewportRect(): ViewportRect {
-	const visualViewport = window.visualViewport
+	const dropdownWindow = getDropdownWindow()
+	const visualViewport = dropdownWindow.visualViewport
 
 	return {
-		width: visualViewport?.width ?? window.innerWidth,
-		height: visualViewport?.height ?? window.innerHeight,
+		width: visualViewport?.width ?? dropdownWindow.innerWidth,
+		height: visualViewport?.height ?? dropdownWindow.innerHeight,
 		offsetTop: visualViewport?.offsetTop ?? 0,
 		offsetLeft: visualViewport?.offsetLeft ?? 0,
 	}
@@ -993,12 +1027,15 @@ async function updateDropdownPosition() {
 
 	await nextTick()
 
-	const dropdownRect = dropdown.getBoundingClientRect()
+	const dropdownRect = { width: dropdown.offsetWidth, height: dropdown.offsetHeight }
 	const viewport = getViewportRect()
 
 	const direction = determineOpenDirection(triggerRect, dropdownRect, viewport)
 	const top = calculateVerticalPosition(triggerRect, dropdownRect, direction, viewport)
-	const left = calculateHorizontalPosition(triggerRect, dropdownRect, viewport)
+	const left =
+		props.lockDropdownHorizontalPosition && lockedDropdownLeft.value !== null
+			? lockedDropdownLeft.value
+			: calculateHorizontalPosition(triggerRect, dropdownRect, viewport)
 
 	dropdownStyle.value = {
 		top: `${top}px`,
@@ -1006,6 +1043,7 @@ async function updateDropdownPosition() {
 		width,
 		minWidth,
 	}
+	lockedDropdownLeft.value = props.lockDropdownHorizontalPosition ? left : null
 
 	openDirection.value = direction
 }
@@ -1060,16 +1098,15 @@ function destroyOptionsOverlayScrollbars() {
 }
 
 function shouldAutoFocusSearch() {
-	return (
-		props.searchable &&
-		typeof window !== 'undefined' &&
-		!window.matchMedia(MOBILE_SEARCH_AUTO_FOCUS_QUERY).matches
-	)
+	return props.searchable && !getDropdownWindow().matchMedia(MOBILE_SEARCH_AUTO_FOCUS_QUERY).matches
 }
 
 async function openDropdown() {
 	if (props.disabled || isOpen.value) return
 
+	dropdownDocument.value = containerRef.value?.ownerDocument ?? document
+	dismissTooltip()
+	lockedDropdownLeft.value = null
 	isOpen.value = true
 	emit('open')
 
@@ -1077,6 +1114,7 @@ async function openDropdown() {
 	await updateDropdownPosition()
 	await initializeOptionsOverlayScrollbars()
 	await syncSelectionActionsHeight()
+	if (!isOpen.value) return
 
 	if (shouldAutoFocusSearch() && searchInputRef.value) {
 		;(searchInputRef.value as unknown as { focus: () => void }).focus()
@@ -1086,20 +1124,31 @@ async function openDropdown() {
 	startPositionTracking()
 }
 
-function closeDropdown() {
+function closeDropdown(restoreFocus = true) {
 	if (!isOpen.value) return
 
 	stopPositionTracking()
 	destroyOptionsOverlayScrollbars()
 	isOpen.value = false
+	lockedDropdownLeft.value = null
 	searchQuery.value = ''
 	focusedIndex.value = -1
 	emit('close')
 
-	nextTick(() => {
-		triggerElement.value?.focus()
-	})
+	if (restoreFocus) {
+		nextTick(() => {
+			triggerElement.value?.focus()
+		})
+	}
 }
+
+defineExpose({
+	close: closeDropdown,
+	async open() {
+		await openDropdown()
+		if (isOpen.value) (searchInputRef.value as unknown as { focus: () => void } | null)?.focus()
+	},
+})
 
 function handleTriggerClick(event: MouseEvent) {
 	if (event.detail === 0) return
@@ -1309,7 +1358,7 @@ function handleSearchActionsKeydown(event: KeyboardEvent) {
 }
 
 function focusOptionFromSearch(direction: 'next' | 'previous') {
-	const activeElement = document.activeElement
+	const activeElement = getDropdownDocument().activeElement
 	if (activeElement instanceof HTMLElement) {
 		activeElement.blur()
 	}
@@ -1355,7 +1404,7 @@ function handleWindowResize() {
 function scheduleDropdownPositionUpdate() {
 	if (rafId.value !== null) return
 
-	rafId.value = requestAnimationFrame(() => {
+	rafId.value = getDropdownWindow().requestAnimationFrame(() => {
 		rafId.value = null
 		updateDropdownPosition()
 	})
@@ -1368,40 +1417,47 @@ function handleViewportChange() {
 }
 
 function startPositionTracking() {
-	window.addEventListener('scroll', handleViewportChange, true)
-	window.visualViewport?.addEventListener('scroll', handleViewportChange)
-	window.visualViewport?.addEventListener('resize', handleViewportChange)
+	stopPositionTracking()
+	listenerWindow = getDropdownWindow()
+	listenerWindow.addEventListener('resize', handleWindowResize)
+	listenerWindow.addEventListener('scroll', handleViewportChange, true)
+	listenerWindow.addEventListener('beforeunload', handleWindowClose)
+	listenerWindow.visualViewport?.addEventListener('scroll', handleViewportChange)
+	listenerWindow.visualViewport?.addEventListener('resize', handleViewportChange)
+	stopOutsideClick = onClickOutside(dropdownRef, () => closeDropdown(), {
+		window: listenerWindow,
+		ignore: [containerRef, triggerElement, '.v-popper__popper'],
+	})
 }
 
 function stopPositionTracking() {
-	window.removeEventListener('scroll', handleViewportChange, true)
-	window.visualViewport?.removeEventListener('scroll', handleViewportChange)
-	window.visualViewport?.removeEventListener('resize', handleViewportChange)
+	listenerWindow?.removeEventListener('resize', handleWindowResize)
+	listenerWindow?.removeEventListener('scroll', handleViewportChange, true)
+	listenerWindow?.removeEventListener('beforeunload', handleWindowClose)
+	listenerWindow?.visualViewport?.removeEventListener('scroll', handleViewportChange)
+	listenerWindow?.visualViewport?.removeEventListener('resize', handleViewportChange)
+	stopOutsideClick?.()
+	stopOutsideClick = undefined
 
 	if (rafId.value !== null) {
-		cancelAnimationFrame(rafId.value)
+		getDropdownWindow().cancelAnimationFrame(rafId.value)
 		rafId.value = null
 	}
+	listenerWindow = undefined
 }
 
-onClickOutside(
-	dropdownRef,
-	() => {
-		closeDropdown()
-	},
-	{ ignore: [triggerElement, containerRef, '.v-popper__popper'] },
-)
+function handleWindowClose() {
+	closeDropdown(false)
+}
 
 const isClient = ref(false)
 
 onMounted(() => {
 	isClient.value = true
-	window.addEventListener('resize', handleWindowResize)
 	calculateVisibleTags()
 })
 
 onUnmounted(() => {
-	window.removeEventListener('resize', handleWindowResize)
 	stopPositionTracking()
 	destroyOptionsOverlayScrollbars()
 })
@@ -1409,6 +1465,12 @@ onUnmounted(() => {
 watch(isOpen, (value) => {
 	if (value) {
 		updateDropdownPosition()
+	}
+})
+
+watch(searchQuery, () => {
+	if (isOpen.value) {
+		focusedIndex.value = shouldShowSelectAll.value ? -2 : getFirstFocusableOptionIndex()
 	}
 })
 

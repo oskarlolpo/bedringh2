@@ -744,70 +744,85 @@ const serverContent = computed<ServerAddonItem[]>(() => {
 
 const contentLoading = ref(false)
 
-// Настройка provideContentManager для нативного ContentCardLayout
+async function setServerAddonEnabled(item: ContentItem, enabled: boolean) {
+	const sid = server.value?.id
+	if (!sid || item.enabled === enabled) return
+	toggleServerAddon(sid, item.id)
+	try {
+		const folder =
+			item.project_type === 'mod'
+				? 'mods'
+				: item.project_type === 'datapack'
+					? 'world/datapacks'
+					: 'plugins'
+		const fileName = item.file_name || `${item.id}.jar`
+		const isCurrentlyDisabled = fileName.endsWith('.disabled')
+		const currentAbs = resolveServerFilePath(`${folder}/${fileName}`)
+		const targetName = isCurrentlyDisabled
+			? fileName.replace(/\.disabled$/, '')
+			: `${fileName}.disabled`
+		const targetAbs = resolveServerFilePath(`${folder}/${targetName}`)
+		await rename(currentAbs, targetAbs)
+		item.file_name = targetName
+	} catch (e) {
+		console.warn('Could not rename addon file on disk:', e)
+	}
+	addLog(`[Контент] Переключено состояние: ${item.file_name || item.id}.`, 'info')
+}
+
+async function deleteServerAddonItem(item: ContentItem) {
+	const sid = server.value?.id
+	if (!sid) return
+	removeServerAddon(sid, item.id)
+	try {
+		const folder =
+			item.project_type === 'mod'
+				? 'mods'
+				: item.project_type === 'datapack'
+					? 'world/datapacks'
+					: 'plugins'
+		const fileName = item.file_name || `${item.id}.jar`
+		const absPath = resolveServerFilePath(`${folder}/${fileName}`)
+		await remove(absPath)
+		const disabledPath = resolveServerFilePath(`${folder}/${fileName}.disabled`)
+		await remove(disabledPath).catch(() => {})
+	} catch (e) {
+		console.warn('Could not delete addon file from disk:', e)
+	}
+	addLog(`[Контент] Удален ${item.file_name || item.id}.`, 'warn')
+	addNotification({
+		title: 'Удалено',
+		text: item.file_name || item.id,
+		type: 'info',
+	})
+}
+
+// Настройка provideContentManager для нативного ContentPageLayout (v0.25.0)
 provideContentManager({
 	items: serverContent,
 	loading: contentLoading,
 	error: ref(null),
-	managedContent: ref(null),
-	isPackLocked: ref(false),
-	isBusy: ref(false),
-	disableAddContent: ref(false),
-	isBulkOperating: ref(false),
-	contentTypeLabel: ref('плагины и моды'),
-	toggleEnabled: async (item: ContentItem) => {
-		const sid = server.value?.id
-		if (!sid) return
-		toggleServerAddon(sid, item.id)
-		try {
-			const folder =
-				item.project_type === 'mod'
-					? 'mods'
-					: item.project_type === 'datapack'
-						? 'world/datapacks'
-						: 'plugins'
-			const fileName = item.file_name || `${item.id}.jar`
-			const isCurrentlyDisabled = fileName.endsWith('.disabled')
-			const currentAbs = resolveServerFilePath(`${folder}/${fileName}`)
-			const targetName = isCurrentlyDisabled
-				? fileName.replace(/\.disabled$/, '')
-				: `${fileName}.disabled`
-			const targetAbs = resolveServerFilePath(`${folder}/${targetName}`)
-			await rename(currentAbs, targetAbs)
-			item.file_name = targetName
-		} catch (e) {
-			console.warn('Could not rename addon file on disk:', e)
+	types: computed(() => (isModCore.value ? ['mod', 'datapack'] : ['plugin', 'datapack'])),
+	target: computed(() => ({
+		kind: 'server' as const,
+		gameVersion: server.value?.gameVersion ?? '',
+		loader: server.value?.core ?? '',
+	})),
+	busy: ref(null),
+	permissions: () => ({ toggle: true, remove: true, changeVersion: false }),
+	canAdd: ref(true),
+	warn: () => null,
+	confirm: async () => 'unhandled',
+	skipOptionalConfirms: ref(false),
+	setEnabled: async (targets, enabled) => {
+		for (const item of targets) {
+			await setServerAddonEnabled(item, enabled)
 		}
-		addLog(
-			`[Контент] Переключено состояние: ${item.file_name || item.id}.`,
-			'info',
-		)
 	},
-	deleteItem: async (item: ContentItem) => {
-		const sid = server.value?.id
-		if (!sid) return
-		removeServerAddon(sid, item.id)
-		try {
-			const folder =
-				item.project_type === 'mod'
-					? 'mods'
-					: item.project_type === 'datapack'
-						? 'world/datapacks'
-						: 'plugins'
-			const fileName = item.file_name || `${item.id}.jar`
-			const absPath = resolveServerFilePath(`${folder}/${fileName}`)
-			await remove(absPath)
-			const disabledPath = resolveServerFilePath(`${folder}/${fileName}.disabled`)
-			await remove(disabledPath).catch(() => {})
-		} catch (e) {
-			console.warn('Could not delete addon file from disk:', e)
+	remove: async (targets) => {
+		for (const item of targets) {
+			await deleteServerAddonItem(item)
 		}
-		addLog(`[Контент] Удален ${item.file_name || item.id}.`, 'warn')
-		addNotification({
-			title: 'Удалено',
-			text: item.file_name || item.id,
-			type: 'info',
-		})
 	},
 	refresh: async () => {
 		if (!server.value) return
@@ -826,34 +841,23 @@ provideContentManager({
 	browse: () => {
 		handleBrowseContent()
 	},
-	uploadFiles: () => {
+	upload: () => {
 		activeTabIndex.value = 2 // Перейти во вкладку файлов
 	},
-	hasUpdateSupport: false,
-	mapToTableItem: (item: ContentItem) => {
-		const serverItem = item as ServerAddonItem
-		const projectSlugOrId = serverItem.project?.slug || serverItem.project?.id
-		const versionId = serverItem.version?.id
-		const authorName = serverItem.owner?.name
-		return {
-			id: serverItem.id,
-			project: serverItem.project,
-			projectLink: projectSlugOrId ? `/project/${projectSlugOrId}` : undefined,
-			version: serverItem.version,
-			versionLink:
-				projectSlugOrId && versionId
-					? `/project/${projectSlugOrId}/version/${versionId}`
-					: undefined,
-			owner: serverItem.owner
-				? {
-						...serverItem.owner,
-						link: authorName ? `/user/${encodeURIComponent(authorName)}` : undefined,
-					}
-				: undefined,
-			external: false,
-			enabled: serverItem.enabled,
-			hasUpdate: false,
-		}
+	managed: ref(null),
+	links: {
+		project: (item) => {
+			const projectSlugOrId = item.project?.slug || item.project?.id
+			return projectSlugOrId ? `/project/${projectSlugOrId}` : undefined
+		},
+		version: (item) => {
+			const projectSlugOrId = item.project?.slug || item.project?.id
+			const versionId = item.version?.id
+			return projectSlugOrId && versionId
+				? `/project/${projectSlugOrId}/version/${versionId}`
+				: undefined
+		},
+		owner: (owner) => (owner.name ? `/user/${encodeURIComponent(owner.name)}` : undefined),
 	},
 })
 

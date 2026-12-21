@@ -130,6 +130,12 @@
 	--color-brand: hsl(var(--brand-h) var(--brand-s) var(--brand-l));
 	--color-brand-highlight: hsl(var(--brand-h) var(--brand-s) var(--brand-l) / 0.25);
 	--color-brand-shadow: hsl(var(--brand-h) var(--brand-s) var(--brand-l) / 0.7);
+	--color-brand-stroke: color-mix(in srgb, var(--color-brand) 65%, black);
+	--color-red-stroke: var(--color-red-800);
+	--color-orange-stroke: var(--color-orange-700);
+	--color-green-stroke: var(--color-green-800);
+	--color-blue-stroke: var(--color-blue-800);
+	--color-purple-stroke: var(--color-purple-800);
 
 	--shadow-inset-lg: inset 0px -2px 2px hsla(221, 39%, 91%, 0.1);
 	--shadow-inset: inset 0px -2px 2px hsla(221, 39%, 91%, 0.05);
@@ -372,6 +378,12 @@ html {
 	--color-brand: hsl(var(--brand-h) var(--brand-s) var(--brand-l));
 	--color-brand-highlight: hsl(var(--brand-h) var(--brand-s) var(--brand-l) / 0.25);
 	--color-brand-shadow: hsl(var(--brand-h) var(--brand-s) var(--brand-l) / 0.7);
+	--color-brand-stroke: color-mix(in srgb, var(--color-brand) 50%, black);
+	--color-red-stroke: #8b3145;
+	--color-orange-stroke: #8b5e32;
+	--color-green-stroke: #0e6d35;
+	--color-blue-stroke: #335a8e;
+	--color-purple-stroke: #6e518d;
 
 	--shadow-inset-lg: inset 0px -2px 2px hsla(221, 39%, 11%, 0.1);
 	--shadow-inset: inset 0px -2px 2px hsla(221, 39%, 11%, 0.05);

@@ -41,8 +41,8 @@ export class LabrinthBillingInternalModule extends AbstractModule {
 	 * Get Stripe customer information
 	 * GET /_internal/billing/customer
 	 */
-	public async getCustomer(): Promise<unknown> {
-		return this.client.request<unknown>('/billing/customer', {
+	public async getCustomer(): Promise<Labrinth.Billing.Internal.Customer> {
+		return this.client.request<Labrinth.Billing.Internal.Customer>('/billing/customer', {
 			api: 'labrinth',
 			version: 'internal',
 			method: 'GET',
@@ -72,15 +72,36 @@ export class LabrinthBillingInternalModule extends AbstractModule {
 	}
 
 	/**
-	 * Get user's payment methods
+	 * Preview the cost of resubscribing to a cancelled subscription, with freshly calculated tax
+	 * PATCH /_internal/billing/subscription/{id}?dry=true
+	 */
+	public async previewResubscribe(
+		id: string,
+	): Promise<Labrinth.Billing.Internal.ResubscribePreview> {
+		return this.client.request<Labrinth.Billing.Internal.ResubscribePreview>(
+			`/billing/subscription/${id}?dry=true`,
+			{
+				api: 'labrinth',
+				version: 'internal',
+				method: 'PATCH',
+				body: { cancelled: false },
+			},
+		)
+	}
+
+	/**
+	 * Get user's payment methods, or undefined if no Stripe customer exists
 	 * GET /_internal/billing/payment_methods
 	 */
-	public async getPaymentMethods(): Promise<unknown[]> {
-		return this.client.request<unknown[]>('/billing/payment_methods', {
-			api: 'labrinth',
-			version: 'internal',
-			method: 'GET',
-		})
+	public async getPaymentMethods(): Promise<Labrinth.Billing.Internal.PaymentMethod[] | undefined> {
+		return this.client.request<Labrinth.Billing.Internal.PaymentMethod[] | undefined>(
+			'/billing/payment_methods',
+			{
+				api: 'labrinth',
+				version: 'internal',
+				method: 'GET',
+			},
+		)
 	}
 
 	/**

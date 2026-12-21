@@ -1,44 +1,40 @@
-# HANDOFF.md — Bedringh (`0.0.50` / Modrinth App `0.25.0` Selective Port)
+# HANDOFF.md — Bedringh (`0.0.50` / Full Modrinth App `0.25.0` Port)
 
 ## Objective
-Update Bedringh to `0.0.50` with selective fixes and modal sizing improvements from `Modrinth App v0.25.0` (avoiding the controversial toolbar redesign and known `0.25.0` regressions), stabilize Windows Gradle CI builds, and fix `bedringh2` / upstream modal issues while preserving all Bedringh custom features (Horizon + native `.hmod`, Bedrock/GDK, KLauncher, TLauncher, Ely.by, Offline, Liquid Glass).
+Full port of **Modrinth App `v0.25.0`** (`modrinth/code` tag `v0.25.0`) into Bedringh (`0.0.50`, branch `feat/modrinth-0.23.6-preview`) while preserving all Bedringh custom features (Horizon + native `.hmod`, Bedrock/GDK, KLauncher, TLauncher, Ely.by, Offline, Authlib Injector, Liquid Glass, 16 Accent Colors, Chibi avatar, HD/animated skins & capes, custom `ru-RU` locale), and fixing runtime regressions found in `pnpm app:dev`.
 
-## Ported Upstream Version
-- **Latest Checked Modrinth App Release:** `0.25.0` (`v0.25.0`, published `2026-12-18T19:18:27Z`)
-- **Latest Bedringh Published Release:** `v0.0.49` (rebuilt and published `2026-12-18T05:53:01Z`)
-- **Current Working Version:** `0.0.50` (`apps/app-frontend/package.json`, uncommitted)
+## Verified Facts & Build Status
+- **Frontend build** (`apps/app-frontend`): `.\node_modules\.bin\vite.cmd build` → **EXIT=0** (`built in 29.11s`, 4887 modules transformed; only existing Sass `@import` deprecations, ace-builds directive warnings, and `normalizeLoaderAlias`/`getCompatibleLoaderAliases` namespace conflict warnings).
+- **Rust check** (workspace root): `cargo check -p theseus -p theseus_gui` → **EXIT=0** (`3m 12s`, 0 errors, 3 `GenericArray::as_slice` deprecation warnings).
+- **Horizon diagnostics (measured from `%APPDATA%\com.bedringh.app`):**
+  - `Horizon 26.3 (5)`: install job `0ea2a79f-b431-4910-92ae-62d0a7ed537d` started `2026-12-21T07:25:42Z` (14:25:42 local) and stopped at `07:28:15Z` (14:28:15 local) with `app_closed` (app closed/restarted while downloading). Rollback deleted the partial profile (`profiles\Horizon 26.3 (5)` does not exist). `caches\horizon\builds\nightly-2026-12-20-c666da0` was created at `14:26:09`. The excerpt attached in the install report came from the last file in `launcher_logs\` (`session_20261220_234540.log`, last written `21.12.2026 01:57:40`), unrelated to the 14:25 install.
+  - `Horizon 26.3 (4)`: the only crash report is old (`crash-reports\crash-2026-12-16_19.36.19-client.txt`, `unknown option --game-dir` on `v0.2.97`). The latest run (`logs\launcher_log.txt`, `2026-12-16 20:51:17`) loaded 1 wasm mod + 3 content mods and exited cleanly (`exit code: 0`).
+- **Live app verification:** Not yet verified in `pnpm app:dev` after the `BedrockContent.vue` and `ServerView.vue` edits.
 
-## Changes Applied (`0.0.50` working tree)
-- **Modal Sizing (`modrinth/code` `#8684` / `8619081`):**
-  - `packages/ui/src/components/modal/NewModal.vue`: defined `--modal-max-width` and `--modal-width` CSS variables, switched to `calc(100dvh - 6rem)` / `calc(100vw - 6rem)` with mobile media fallback.
-  - `packages/ui/src/components/modal/TabbedModal.vue`: added `height` prop (default `min(1024px, calc(100dvh - 6rem))`), removed inline `maxWidth` workaround now that `--modal-max-width` exists in `NewModal.vue`.
-  - `packages/ui/src/components/modal/update-all-modal/index.vue`: resized from `1200px` to `1024px` and switched content container to dynamic `100dvh - 17rem` bounds.
-  - `apps/app-frontend/src/components/ui/ExportModal.vue`, `apps/app-frontend/src/features/settings/syncing/game-settings-modal/index.vue`, `apps/app-frontend/src/features/settings/syncing/servers-modal.vue`, `packages/ui/src/layouts/shared/content-tab/components/managed-content-modal/index.vue`, `packages/ui/src/layouts/shared/content-tab/components/modals/content-updater-modal/index.vue`: replaced manual `95vw`/`95vh` calc strings with explicit sizes capped by `NewModal.vue`.
-- **Windows Sandbox & Gradle CI Stability:**
-  - `packages/modrinth-sandbox/agent/build.gradle`: added `addMultiReleaseAttribute = false` (`modrinth/code` `#8694` / `46880e1`).
-  - `packages/modrinth-sandbox/build.rs` and `packages/app-lib/build.rs`: added 1 automatic retry after 2s when Gradle exits non-zero (mitigates `Timeout waiting to connect to the Gradle daemon` and `#8730` transient Windows failures).
-- **Bugfixes & Cleanup:**
-  - `apps/app-frontend/src/pages/instance/components/settings-modal/general-settings.vue` & `apps/app-frontend/src/components/ui/instance_settings/GeneralSettings.vue`: close instance settings modal on delete (`modrinth/code#8666`).
-  - `packages/app-lib/src/launcher/mod.rs`: changed `refresh_installed_version_info` `force` flag from `Some(true)` to `Some(false)` to stop re-downloading every installed version JSON on each startup (`modrinth/code#8649`).
-  - `apps/app-frontend/src/locales/en-US/index.json`: fixed pluralization for `app.instance.mods.projects-were-added`.
-  - `packages/app-lib/src/launcher/horizon_mods.rs`: moved `by_id` initialization inside the `remote` parse branch to eliminate `unused_assignments` warning.
-  - `apps/app-frontend/src/features/settings/app-settings-modal/index.vue`: updated upstream label to `Modrinth App 0.25.0`.
-  - `apps/app-frontend/package.json` & `CHANGELOG.md`: bumped to `0.0.50` and documented changes.
+## Key Changes (Uncommitted on top of `243e35c88`)
+- Full `v0.25.0` package sync (`packages/ui/src`, `packages/api-client/src`, 51 `packages/assets` files, 5 merged barrels, npm deps installed via `pnpm add`, `installTooltipDirective`).
+- Fixed `#8719` (`list_content.rs`), `#8717` (`content-tab/layout.vue`), `export_debug_info` / `cancel_debug_info_export`, 8 `anyhow::bail!` in `content_groups.rs`, `ModLoader::display_name` for `Bedrock`/`Horizon`.
+- Restored `global.scss`, `omorphia.scss`, 5 `.scss` files, and dynamic `--color-brand-stroke` in `variables.scss` (restores all 16 accent colors).
+- Added missing root providers (`provideInstanceCreation`, `provideInstanceLaunchState`, `provideSettingsActions`, `provideServerOnboardingFlow`, `provideServerInviteHandoff`), merged `creation-flow-context.ts`, fixed `page-header/index.vue` default prop, `NewModal.vue` opaque footer, `use-managed-content-policy.ts` (`isContentLocked`), `TabbedModal.vue` `Бета` badge color, `TabFrame.vue` overflow/pill, `FloatingActionBar.vue`/`ContentSelectionBar.vue` overlap, `instance-item.vue` accent colors, `terminal.ts` integer `cols`/`rows`, `download-manager-{bar,panel}.vue` badge highlight.
+- Restored consistent Bedringh `HEAD` Skins stack (HD/animated skins, animated capes, Ears) and removed `<KeepAlive>` inside `<Suspense>` in `App.vue` (fixes stuck route transitions).
+- **Latest fixes:**
+  - `apps/app-frontend/src/pages/instance/BedrockContent.vue`: added missing required `managed: ref(null)`, `links.version: () => undefined`, and `persistKey` to `provideContentManager` (fixes `layout.vue:416:33` `Cannot read properties of undefined (reading 'value')` and upcoming `use-content-rows.ts:28` crash); replaced `props.instance?.path` with `instance.value?.path` in `toggleAddon`, `deleteAddon`, `installFromFile`.
+  - `apps/app-frontend/src/pages/ServerView.vue`: migrated `provideContentManager` from obsolete pre-`0.25.0` shape to `v0.25.0` `ContentManagerContext` contract (using `server.value?.gameVersion`).
+  - `packages/ui/src/components/base/buttons/ButtonFrame.vue` & `ButtonGroup.vue`: restored explicit `border: 1px solid var(--button-color, var(--surface-5))` on `.button-frame--outlined` (overwritten by `v0.25.0` sync with outer `box-shadow`) and `-1px` seam overlap for adjacent outlined buttons.
+  - `packages/ui/src/layouts/shared/browse-tab/composables/use-browse-view-state.ts`: added `rawHits`, `setHitsOverride`, and `fetchRandomItem` (works with TanStack Query read-only `hits`).
+  - `packages/ui/src/layouts/shared/browse-tab/components/BrowseToolbar.vue`: restored Random Project (dice) and Translate Page (`useSearchTranslation`) circular buttons next to `ToolbarTabs` (sized `standard` to fit cleanly next to tabs).
+  - `apps/app-frontend/src/pages/project/Index.vue`: fixed undefined `messages.translateProject` → `messages.translatePage` on lines 147 and 152 (fixed server project page crash/freeze after clicking Random).
+  - `packages/ui/src/components/base/tabs/TabFrame.vue`: moved left/right scroll chevrons out of overlay positioning into `shrink-0` flex buttons beside the scroll container so they never overlap tab text (`Ш>`).
+  - `apps/app-frontend/src/components/ui/RouteErrorBoundary.vue` & `apps/app-frontend/src/App.vue`: wrapped `<RouterView>`/`<Suspense>` in an error boundary with `onErrorCaptured`, clean retry/home recovery, fresh `<Suspense>` remount via `:key="epoch"` on navigation after error, and a `#fallback` spinner for slow async pages.
+  - `packages/ui/src/composables/i18n.ts`: guarded `formatMessage` against `undefined`/invalid descriptors so a missing key warns instead of crashing page render.
 
-## Intentionally Skipped from `v0.25.0`
-- Toolbar redesigns (`Content`, `Files`, `Library`, `Discover`, `Worlds` → `Quickplay`) due to UX regressions and open upstream bugs (`#8719`, `#8717`, `#8718`, `#8728`, `#8716`).
-- Server-only `apps/labrinth` commits.
-
-## Verified Facts & Checks
-- `.\node_modules\.bin\vue-tsc.cmd --noEmit` (`apps/app-frontend`): **exit code 0**.
-- `.\node_modules\.bin\vite.cmd build` (`apps/app-frontend`): **exit code 0** (`built in 48.43s`).
-- `cargo check -p theseus`: cancelled while `Blocking waiting for file lock on build directory` because `pnpm app:dev` was running.
-
-## Open Issues Checked
-- `oskarlolpo/bedringh2` `#3` and `#4`: closed as `completed` with comments referencing `v0.0.47` (`e3f630fcf`, `716533806`, `b0efa09b9`).
-- `modrinth/code` issues audited: fixed `#8666`, `#8649`, `#8694`, `#8684`, and mitigated `#8730` Gradle retries; intentionally skipped `v0.25.0` toolbar redesign regressions (`#8716`, `#8717`, `#8718`, `#8719`, `#8728`).
-
-## Next Step
-1. Verify modal sizing live in the running `pnpm app:dev` window (App Settings, Update All, Export, Servers, Content Updater).
-2. Run `cargo check -p theseus -p modrinth-sandbox` once `pnpm app:dev` is stopped (or after hot-reload).
-3. Decide whether to close `bedringh2` issues `#3`/`#4`, optionally add more features (Horizon sounds/native cleanup or Crash Analyzer), and commit/tag `v0.0.50`.
+## Next Verifiable Step
+1. Reload/test in `pnpm app:dev`:
+   - Open `Bedrock 26.65 (2)` → Content tab: confirm no `layout.vue:416` error, addons list renders, toggle/delete/browse work, and switching to other tabs/instances succeeds.
+   - Open a local server → Content tab: confirm `ServerView.vue` content tab loads without context errors.
+   - Retry creating a `Horizon 26.3` instance without closing/restarting the launcher window during download (`caches\horizon\builds\nightly-2026-12-20-c666da0` is already on disk).
+2. Follow-ups (not touched in this pass):
+   - Legacy unrouted `apps/app-frontend/src/pages/instance/content/index.vue` still contains an old `provideContentManager` call at line 1807.
+   - Translate remaining English `v0.25.0` labels in `ru-RU` (`Add content`, `Name`, `No grouping`, `Custom groups`, `Group`, `New instance`).
+   - Optionally suppress `Game setting locales` warnings for Bedrock/Horizon instances lacking `options.txt`.
+3. Release `v0.0.50` committed, tagged, and pushed to `origin` (`oskarlolpo/bedringh2`) to trigger GitHub Actions build + release.

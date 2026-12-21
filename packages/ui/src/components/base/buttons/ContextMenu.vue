@@ -31,6 +31,8 @@ const emit = defineEmits<{
 }>()
 
 const anchor = ref<AnchoredTeleportAnchor | null>(null)
+const menuDocument = shallowRef<Document>()
+const teleportTarget = computed(() => menuDocument.value?.body ?? 'body')
 const panel = ref<InstanceType<typeof ButtonMenuPanel> | null>(null)
 const panelElement = computed(() => panel.value?.element ?? null)
 const placement = ref('bottom-start' as const)
@@ -82,6 +84,8 @@ function handleKeydown(event: KeyboardEvent) {
 async function openMenu(event: MouseEvent, menuOptions: ContextMenuOptions) {
 	const ownerDocument =
 		(event.target as Node | null)?.ownerDocument ?? event.view?.document ?? document
+	if (menuDocument.value && menuDocument.value !== ownerDocument) closeMenu()
+	menuDocument.value = ownerDocument
 	optionsFactory.value = typeof menuOptions === 'function' ? menuOptions : () => menuOptions
 	anchor.value = pointAnchor(event.clientX, event.clientY)
 	const focusFirstItem = isKeyboardContextMenuEvent(event)
@@ -103,7 +107,7 @@ async function openMenu(event: MouseEvent, menuOptions: ContextMenuOptions) {
 		// focus the panel so keys work without highlighting a row
 		panelElement.value?.focus()
 	}
-	ownerDocument.getSelection()?.removeAllRanges()
+	menuDocument.value?.getSelection()?.removeAllRanges()
 }
 
 function closeMenu(restoreFocus = false) {
@@ -138,7 +142,7 @@ defineExpose({ open: openMenu, close: closeMenu })
 </script>
 
 <template>
-	<Teleport v-if="isClient" to="body">
+	<Teleport v-if="isClient" :to="teleportTarget">
 		<ButtonMenuPanel
 			ref="panel"
 			:open="isOpen"
