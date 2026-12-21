@@ -46,20 +46,39 @@ fn build_java_jars() {
     )
     .unwrap();
 
-    let mut build_dir_str = OsString::from("-Dorg.gradle.project.buildDir=");
-    build_dir_str.push(out_dir.join("java"));
-    let exit_status = Command::new(gradle_path)
-        .arg(build_dir_str)
-        .arg("build")
-        .arg("--no-daemon")
-        .arg("--no-configuration-cache")
-        .arg("--console=rich")
-        .env("GRADLE_OPTS", "-Xmx1024m -Xms128m")
-        .env("JAVA_OPTS", "-Xmx1024m -Xms128m")
-        .current_dir(dunce::canonicalize("java").unwrap())
-        .status()
-        .expect("Failed to wait on Gradle build");
+    let gradle_dir = dunce::canonicalize("java").unwrap();
+    let project_cache_dir = out_dir.join("gradle-cache");
+    let mut exit_status = None;
+    for attempt in 1..=2 {
+        let mut build_dir_str = OsString::from("-Dorg.gradle.project.buildDir=");
+        build_dir_str.push(out_dir.join("java"));
+        let status = Command::new(&gradle_path)
+            .arg(build_dir_str)
+            .arg("--project-cache-dir")
+            .arg(&project_cache_dir)
+            .arg("build")
+            .arg("--no-daemon")
+            .arg("--no-configuration-cache")
+            .arg("--console=rich")
+            .env("GRADLE_OPTS", "-Xmx1024m -Xms128m")
+            .env("JAVA_OPTS", "-Xmx1024m -Xms128m")
+            .current_dir(&gradle_dir)
+            .status()
+            .expect("Failed to wait on Gradle build");
+        if status.success() {
+            exit_status = Some(status);
+            break;
+        }
+        exit_status = Some(status);
+        if attempt == 1 {
+            println!(
+                "cargo::warning=Gradle build failed ({status}), retrying once..."
+            );
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+    }
 
+    let exit_status = exit_status.unwrap();
     if !exit_status.success() {
         println!("cargo::error=Gradle build failed with {exit_status}");
         exit(exit_status.code().unwrap_or(1));

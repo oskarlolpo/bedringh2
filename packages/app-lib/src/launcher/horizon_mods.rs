@@ -171,11 +171,6 @@ async fn get_merged_projects() -> &'static Vec<MergedHorizonProject> {
     MERGED_INDEX
         .get_or_init(|| async {
             let mut projects = build_base_projects();
-            let mut by_id: HashMap<String, usize> = projects
-                .iter()
-                .enumerate()
-                .map(|(i, p)| (p.id.clone(), i))
-                .collect();
 
             let client = reqwest::Client::builder()
                 .user_agent("bedringh-launcher/1.0")
@@ -189,7 +184,7 @@ async fn get_merged_projects() -> &'static Vec<MergedHorizonProject> {
                         let revoked_set: std::collections::HashSet<String> =
                             remote.skipped_revoked.into_iter().collect();
                         projects.retain(|p| !revoked_set.contains(&p.id));
-                        by_id = projects
+                        let mut by_id: HashMap<String, usize> = projects
                             .iter()
                             .enumerate()
                             .map(|(i, p)| (p.id.clone(), i))

@@ -970,7 +970,7 @@ pub(crate) async fn refresh_installed_version_info(
             state,
             version,
             loader.as_ref(),
-            Some(true),
+            Some(false),
             None,
             None,
         )

@@ -90,6 +90,7 @@ import {
 	CloudIcon,
 	DownloadIcon,
 	EditIcon,
+	FolderOpenIcon,
 	GlobeIcon,
 	ImagesIcon,
 	PlayIcon,
@@ -291,7 +292,7 @@ onBeforeRouteUpdate(async (to, from) => {
 
 	try {
 		await ensureCriticalInstanceData(targetInstanceId)
-		instanceId.value = targetInstanceId
+		displayedInstanceRoute.value = to
 	} catch (error) {
 		if (isUnmanagedInstanceError(error)) return { path: '/' }
 		handleError(toError(error))
@@ -475,7 +476,7 @@ const tabs = computed(() => {
 		},
 	]
 
-	if (appSettings.showFilesTabInInstances && instance.value?.visible_tabs.files !== false) {
+	if (appSettings.showFilesTabInInstances && instance.value?.visible_tabs?.files !== false) {
 		instanceTabs.push({
 			label: formatMessage(messages.filesTab),
 			href: `${basePath.value}/files`,
@@ -485,7 +486,7 @@ const tabs = computed(() => {
 
 	if (
 		appSettings.showScreenshotsTabInInstances &&
-		instance.value?.visible_tabs.screenshots !== false
+		instance.value?.visible_tabs?.screenshots !== false
 	) {
 		instanceTabs.push({
 			label: formatMessage(messages.screenshotsTab),
@@ -496,7 +497,7 @@ const tabs = computed(() => {
 
 	if (
 		(isBedrock.value || appSettings.showWorldsTabInInstances) &&
-		instance.value?.visible_tabs.worlds !== false
+		instance.value?.visible_tabs?.worlds !== false
 	) {
 		instanceTabs.push({
 			label: formatMessage(messages.worldsTab),

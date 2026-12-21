@@ -32,7 +32,7 @@ const queryClient = useQueryClient()
 
 const deleteConfirmModal = ref()
 
-const { instance } = injectInstanceSettings()
+const { instance, closeModal } = injectInstanceSettings()
 type ReleaseChannel = GameInstance['update_channel']
 const releaseChannelOptions: ReleaseChannel[] = ['release', 'beta', 'alpha']
 
@@ -181,6 +181,7 @@ async function removeInstance() {
 		game_version: instance.value.game_version,
 	})
 
+	closeModal?.()
 	await router.push({ path: '/' })
 	await remove(path).catch(handleError)
 }

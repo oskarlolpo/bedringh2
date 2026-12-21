@@ -116,17 +116,36 @@ fn build_agent(out_dir: &Path) {
     )
     .unwrap();
 
-    let mut build_dir_str = OsString::from("-Dorg.gradle.project.buildDir=");
-    build_dir_str.push(out_dir.join("agent"));
-    let exit_status = Command::new(gradle_path)
-        .arg(build_dir_str)
-        .arg("shadowJar")
-        .arg("--no-daemon")
-        .arg("--console=rich")
-        .current_dir(dunce::canonicalize("agent").unwrap())
-        .status()
-        .expect("Failed to wait on Gradle build");
+    let gradle_dir = dunce::canonicalize("agent").unwrap();
+    let project_cache_dir = out_dir.join("gradle-cache");
+    let mut exit_status = None;
+    for attempt in 1..=2 {
+        let mut build_dir_str = OsString::from("-Dorg.gradle.project.buildDir=");
+        build_dir_str.push(out_dir.join("agent"));
+        let status = Command::new(&gradle_path)
+            .arg(build_dir_str)
+            .arg("--project-cache-dir")
+            .arg(&project_cache_dir)
+            .arg("shadowJar")
+            .arg("--no-daemon")
+            .arg("--console=rich")
+            .current_dir(&gradle_dir)
+            .status()
+            .expect("Failed to wait on Gradle build");
+        if status.success() {
+            exit_status = Some(status);
+            break;
+        }
+        exit_status = Some(status);
+        if attempt == 1 {
+            println!(
+                "cargo::warning=Gradle shadowJar failed ({status}), retrying once..."
+            );
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+    }
 
+    let exit_status = exit_status.unwrap();
     if !exit_status.success() {
         println!("cargo::error=Gradle build failed with {exit_status}");
         exit(exit_status.code().unwrap_or(1));

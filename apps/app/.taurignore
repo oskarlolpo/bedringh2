@@ -1,0 +1,7 @@
+# Ignore Gradle cache/lock files written by build.rs scripts so `tauri dev`
+# does not enter an infinite rebuild loop.
+.gradle/
+**/.gradle/
+**/.gradle/**
+../../packages/modrinth-sandbox/agent/.gradle/**
+../../packages/app-lib/java/.gradle/**

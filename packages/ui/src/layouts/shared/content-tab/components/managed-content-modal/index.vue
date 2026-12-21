@@ -474,8 +474,8 @@ defineExpose({ show, showLoading, hide, getState, restore, updateItem, setItems 
 <template>
 	<NewModal
 		ref="modal"
-		:max-width="'min(928px, calc(95vw - 10rem))'"
-		:width="'min(928px, calc(95vw - 10rem))'"
+		max-width="928px"
+		width="928px"
 		:on-hide="handleHide"
 		no-padding
 	>
@@ -491,7 +491,7 @@ defineExpose({ show, showLoading, hide, getState, restore, updateItem, setItems 
 				{{ props.header ?? formatMessage(messages.header) }}
 			</span>
 		</template>
-		<div class="flex flex-col h-[min(600px,calc(95vh-10rem))]">
+		<div class="flex flex-col h-[min(600px,calc(100dvh-17rem))]">
 			<div class="flex flex-col gap-4 px-6 py-4 border-b border-solid border-0 border-surface-4">
 				<Input
 					v-model="searchQuery"

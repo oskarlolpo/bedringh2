@@ -1,8 +1,8 @@
 <template>
 	<NewModal
 		ref="modal"
-		:max-width="'min(928px, calc(95vw - 10rem))'"
-		:width="'min(928px, calc(95vw - 10rem))'"
+		max-width="928px"
+		width="928px"
 		:on-hide="handleModalHide"
 		no-padding
 	>
@@ -11,7 +11,7 @@
 			<span class="text-lg font-extrabold text-contrast">{{ header ?? defaultHeader }}</span>
 		</template>
 		<div
-			class="flex h-[min(550px,calc(95vh-10rem))] border-solid border-transparent border-[1px] border-b-surface-4"
+			class="flex h-[min(550px,calc(100dvh-17rem))] border-solid border-transparent border-[1px] border-b-surface-4"
 		>
 			<div class="w-[300px] flex flex-col relative bg-surface-3">
 				<div class="p-4 pb-2">

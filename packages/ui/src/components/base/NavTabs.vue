@@ -131,7 +131,7 @@ const colorChangeDelayed = ref(false)
 
 const sliderDelays = ref({ left: '0ms', top: '0ms', right: '0ms', bottom: '0ms' })
 
-const filteredLinks = computed(() => props.links.filter((link) => link.shown ?? true))
+const filteredLinks = computed(() => (props.links ?? []).filter((link) => link.shown ?? true))
 
 const sliderStyle = computed(() => ({
 	left: `${sliderLeft.value}px`,

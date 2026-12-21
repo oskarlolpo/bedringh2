@@ -41,7 +41,7 @@ const openDuplicateModal = injectDuplicateInstanceModal()
 const deleteConfirmModal = ref()
 const iconEditorModal = ref<InstanceType<typeof IconEditorModal> | null>(null)
 
-const { instance } = injectInstanceSettings()
+const { instance, closeModal } = injectInstanceSettings()
 type ReleaseChannel = GameInstance['update_channel']
 const releaseChannelOptions: ReleaseChannel[] = ['release', 'beta', 'alpha']
 
@@ -193,6 +193,7 @@ async function removeInstance() {
 		game_version: instance.value.game_version,
 	})
 
+	closeModal?.()
 	await router.push({ path: '/' })
 	await remove(path).catch(handleError)
 }

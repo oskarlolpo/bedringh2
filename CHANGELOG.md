@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.0.50] - 2026-12-21
+
+### Changed
+- **База Modrinth App 0.24.2 → 0.25.0 (выборочный перенос без ломки привычных тулбаров):** перенесены ключевые исправления стабильности, безопасности и размеров модальных окон из `Modrinth App v0.25.0`, при этом сохранены привычные панели инструментов «Контента», «Файлов», «Миров», «Библиотеки» и все кастомные функции Bedringh.
+- **Унифицированные размеры модальных окон (`NewModal.vue`, `TabbedModal.vue`, `update-all-modal`, `ExportModal`, `game-settings-modal`, `servers-modal`, `managed-content-modal`, `content-updater-modal`):** перенесён PR `#8684` (`8619081`) — в `NewModal.vue` добавлены CSS-переменные `--modal-max-width` / `--modal-width` и единые ограничения по вьюпорту (`calc(100vw - 6rem)`, `calc(100dvh - 6rem)`), а в `TabbedModal.vue` добавлен проп `height`. Исправлен выход настроек и модальных окон за края экрана.
+
+### Fixed
+- **Чёрный экран и зависание при переходе на страницу сборки (`pages/instance/layout.vue`, `NavTabs.vue`):** добавлен отсутствующий импорт `FolderOpenIcon` из `@modrinth/assets`, заменена некорректная запись в readonly `computed` (`instanceId.value = targetInstanceId` → `displayedInstanceRoute.value = to` в `onBeforeRouteUpdate`), добавлена защита `visible_tabs?.` и `(props.links ?? []).filter(...)` в `NavTabs.vue`.
+- **Модалка настроек после удаления сборки (`modrinth/code#8666`):** в `GeneralSettings.vue` и `pages/instance/components/settings-modal/general-settings.vue` добавлен вызов `closeModal?.()` при удалении сборки, чтобы окно настроек не оставалось открытым поверх главной страницы.
+- **Лишняя перекачка version JSON при каждом запуске (`modrinth/code#8649`):** в `refresh_installed_version_info` (`packages/app-lib/src/launcher/mod.rs`) флаг `force` изменён с `Some(true)` на `Some(false)`, чтобы лаунчер не перекачивал метаданные всех установленных версий при каждом старте.
+- **CI и Gradle на Windows (`packages/app-lib/build.rs`, `packages/modrinth-sandbox/build.rs`):** добавлен автоматический повтор при транзиентном сбое Gradle (`Timeout waiting to connect to the Gradle daemon` / `#8730`).
+- **Sandbox agent (`packages/modrinth-sandbox/agent/build.gradle`):** перенесён фикс `v0.25.0` (`#8694`) — отключён атрибут `addMultiReleaseAttribute` для `SandboxAgent.jar`.
+- **Локализация (`en-US`):** исправлена форма множественного числа для `app.instance.mods.projects-were-added` (`1 projects were added` → `1 project was added`).
+- **Очистка предупреждений (`launcher/horizon_mods.rs`):** устранено предупреждение `unused_assignments` на `by_id`.
+
 ## [0.0.49] - 2026-12-18
 
 ### Added

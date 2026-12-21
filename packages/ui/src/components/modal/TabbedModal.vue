@@ -82,6 +82,7 @@ const props = withDefaults(
 		header?: string
 		maxWidth?: string
 		width?: string
+		height?: string
 		closable?: boolean
 		onHide?: () => void
 		onAfterHide?: () => void
@@ -96,6 +97,7 @@ const props = withDefaults(
 		header: undefined,
 		maxWidth: '1040px',
 		width: '1040px',
+		height: 'min(1024px, calc(100dvh - 6rem))',
 		closable: true,
 		onHide: undefined,
 		onAfterHide: undefined,
@@ -392,15 +394,7 @@ defineExpose({ show, hide, selectedTab, setTab })
 			'!bg-surface-3 [&>[data-modal-content]]:flex [&>[data-modal-content]]:flex-1',
 			{ '!rounded-[20px]': !isMobile },
 		]"
-		:style="
-			!isMobile
-				? {
-						height: 'min(1024px, calc(100dvh - 6rem))',
-						maxHeight: 'calc(100dvh - 6rem)',
-						maxWidth: `min(${maxWidth}, calc(100vw - 4rem))`,
-					}
-				: undefined
-		"
+		:style="!isMobile ? { height } : undefined"
 		mobile-sheet
 		no-padding
 	>
