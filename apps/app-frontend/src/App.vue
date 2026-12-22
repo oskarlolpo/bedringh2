@@ -88,7 +88,7 @@ import AccountsCard from '@/components/ui/AccountsCard.vue'
 import AppActionBar from '@/components/ui/AppActionBar.vue'
 import Breadcrumbs from '@/components/ui/Breadcrumbs.vue'
 import ErrorModal from '@/components/ui/ErrorModal.vue'
-import FriendsList from '@/components/ui/friends/FriendsList.vue'
+import FriendsList from '@/features/friends/friends-list/index.vue'
 import AddServerToInstanceModal from '@/components/ui/install_flow/AddServerToInstanceModal.vue'
 import UnknownPackWarningModal from '@/components/ui/install_flow/UnknownPackWarningModal.vue'
 import IconEditorModal from '@/components/ui/instance_settings/icon-editor-modal/index.vue'
@@ -2386,11 +2386,23 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 							<AccountsCard ref="accounts" @change="refreshChibiSkin" />
 						</suspense>
 					</div>
+					<div
+						v-show="showFriendsList"
+						class="p-4 border-0 border-b-[1px] border-[--brand-gradient-border] border-solid"
+					>
+						<suspense>
+							<FriendsList
+								ref="friendsList"
+								:credentials="credentials ?? null"
+								:sign-in="() => requestSignIn()"
+							/>
+						</suspense>
+					</div>
 					<PrideFundraiserBanner
 						v-if="prideFundraiserEnabled"
 						class="p-4 border-0 border-b-[1px] border-[--brand-gradient-border] border-solid"
 					/>
-					<!-- News removed in Bedringh -->
+					<!-- News disabled in Bedringh -->
 				</div>
 			</div>
 			<!-- Ads removed in Bedringh -->

@@ -5915,5 +5915,44 @@
   },
   "settings.sidebar.label.klauncher": {
     "message": "KLauncher"
+  },
+  "app.instance.tab.quickplay": {
+    "message": "Quickplay"
+  },
+  "app.skins.search-placeholder": {
+    "message": "Поиск скинов"
+  },
+  "app.skins.drop-to-add": {
+    "message": "Перетащите файл скина, чтобы добавить"
+  },
+  "app.screenshots.sort.date": {
+    "message": "Дата"
+  },
+  "app.download-manager.open-in-folder-label": {
+    "message": "Открыть папку"
+  },
+  "app.download-manager.open-instance-label": {
+    "message": "Открыть сборку"
+  },
+  "app.instance.worlds.tab.worlds": {
+    "message": "Миры"
+  },
+  "app.instance.worlds.tabs-label": {
+    "message": "Вкладки Quickplay"
+  },
+  "app.instance.worlds.search-worlds-placeholder": {
+    "message": "Поиск миров..."
+  },
+  "app.instance.worlds.search-servers-placeholder": {
+    "message": "Поиск серверов..."
+  },
+  "app.instance.worlds.no-servers-heading": {
+    "message": "Серверы не найдены"
+  },
+  "app.library.empty.heading": {
+    "message": "Сборки не найдены"
+  },
+  "app.library.empty.description": {
+    "message": "Создайте новую сборку или измените фильтры поиска."
   }
 }

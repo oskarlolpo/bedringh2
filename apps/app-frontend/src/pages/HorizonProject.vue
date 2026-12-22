@@ -37,48 +37,45 @@
 
 		<div class="flex flex-col gap-4 p-6">
 			<div
-				v-if="projectInstallContext"
-				class="sticky top-0 z-20 -mx-6 -mt-6 rounded-tl-[--radius-xl] border-0 border-b border-solid bg-surface-1 px-3 py-4 border-surface-5"
+				v-if="projectInstallTarget"
+				class="sticky top-0 z-20 -mx-6 -mt-6 flex items-center justify-between gap-3 rounded-tl-[--radius-xl] border-0 border-b border-solid border-surface-5 bg-surface-1 px-3 py-4"
 			>
-				<BrowseInstallHeader :install-context="projectInstallContext">
-					<template #actions>
-						<ButtonStyled circular size="large" :color="isTranslated ? 'brand' : 'surface'">
-							<button
-								v-tooltip="isTranslated ? 'Показать оригинал' : 'Перевести на русский'"
-								:aria-label="isTranslated ? 'Показать оригинал' : 'Перевести на русский'"
-								:disabled="isTranslating"
-								@click="toggleTranslation"
-							>
-								<SpinnerIcon v-if="isTranslating" class="animate-spin text-lg" />
-								<svg
-									v-else
-									xmlns="http://www.w3.org/2000/svg"
-									width="20"
-									height="20"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									class="icon icon-tabler icons-tabler-outline icon-tabler-language-hiragana"
-								>
-									<path stroke="none" d="M0 0h24v24H0z" fill="none" />
-									<path d="M4 5h7" />
-									<path d="M7 4c0 4.846 0 7 .5 8" />
-									<path
-										d="M10 8.5c0 2.286 -2 4.5 -3.5 4.5s-2.5 -1.135 -2.5 -2c0 -2 1 -3 3 -3s5 .57 5 2.857c0 1.524 -.667 2.571 -2 3.143"
-									/>
-									<path d="M12 20l4 -9l4 9" />
-									<path d="M19.1 18h-6.2" />
-								</svg>
-							</button>
-						</ButtonStyled>
-					</template>
-				</BrowseInstallHeader>
+				<BrowseInstallHeader :target="projectInstallTarget" />
+				<ButtonStyled circular size="standard" :color="isTranslated ? 'brand' : 'surface'">
+					<button
+						v-tooltip="isTranslated ? 'Показать оригинал' : 'Перевести на русский'"
+						:aria-label="isTranslated ? 'Показать оригинал' : 'Перевести на русский'"
+						:disabled="isTranslating"
+						@click="toggleTranslation"
+					>
+						<SpinnerIcon v-if="isTranslating" class="animate-spin text-lg" />
+						<svg
+							v-else
+							xmlns="http://www.w3.org/2000/svg"
+							width="20"
+							height="20"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="icon icon-tabler icons-tabler-outline icon-tabler-language-hiragana"
+						>
+							<path stroke="none" d="M0 0h24v24H0z" fill="none" />
+							<path d="M4 5h7" />
+							<path d="M7 4c0 4.846 0 7 .5 8" />
+							<path
+								d="M10 8.5c0 2.286 -2 4.5 -3.5 4.5s-2.5 -1.135 -2.5 -2c0 -2 1 -3 3 -3s5 .57 5 2.857c0 1.524 -.667 2.571 -2 3.143"
+							/>
+							<path d="M12 20l4 -9l4 9" />
+							<path d="M19.1 18h-6.2" />
+						</svg>
+					</button>
+				</ButtonStyled>
 			</div>
 
-			<InstanceIndicator v-if="instance && !projectInstallContext" :instance="instance" />
+			<InstanceIndicator v-if="instance && !projectInstallTarget" :instance="instance" />
 
 			<ProjectPageHeader
 				:project="projectData"
@@ -428,6 +425,22 @@ const projectInstallContext = computed(() => {
 		loader: instance.value.loader,
 		gameVersion: instance.value.game_version,
 		iconSrc: instance.value.icon_path ? convertFileSrc(instance.value.icon_path) : null,
+	}
+})
+
+const projectInstallTarget = computed(() => {
+	const ctx = projectInstallContext.value
+	if (!ctx) return null
+	return {
+		name: ctx.name,
+		iconSrc: ctx.iconSrc,
+		serverId: null,
+		gameVersion: ctx.gameVersion ?? null,
+		loader: ctx.loader ?? null,
+		back: {
+			to: `/browse/horizon/mod?i=${encodeURIComponent(ctx.id)}`,
+			label: formatMessage(commonMessages.backButton),
+		},
 	}
 })
 

@@ -377,9 +377,17 @@ html.liquid-glass .group\/input {
 	);
 }
 
-html.liquid-glass .group\/input.bg-transparent {
+html.liquid-glass .group\/input.bg-transparent,
+html.liquid-glass .group\/input.\!bg-transparent {
 	--_glass-background: transparent;
 	--_glass-background-opaque: transparent;
+	--_glass-image: none;
+
+	&::after {
+		box-shadow: none;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
 }
 
 html.liquid-glass .group\/input[data-invalid='true'] {

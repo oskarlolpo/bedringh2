@@ -31,7 +31,7 @@ const selected = defineModel<T | null>()
 
 const selectedIndex = computed(() => props.items.indexOf(selected.value as T))
 const color = computed(() =>
-	props.neutralItems.includes(selected.value as T) ? 'neutral' : 'green',
+	props.neutralItems.includes(selected.value as T) ? 'neutral' : 'brand',
 )
 
 function isItemDisabled(item: T) {

@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.0.51] - 2026-12-22
+
+### Added
+- **Вкладка скинов (`Skins.vue`, `VirtualSkinSectionList.vue`, `SkinButton.vue`):** приведена к дизайну Modrinth App `v0.25.0` — добавлена строка поиска скинов с живой фильтрацией секций и кнопка `+ Добавить скин` в верхней панели, убрана дублирующаяся карточка drag-and-drop из сетки, обновлены кнопки под 3D-превью и на карточках (включая удаление), а также бейдж выбранного скина. При этом сохранены HD/анимированные скины, анимированные плащи и поддержка Ears.
+- **Список друзей (`App.vue`):** возвращена панель `FriendsList` из `v0.25.0` (боковая панель **Новостей** оставлена отключённой).
+- **Обновлённый экран создания сборки (`CustomSetupStage.vue`):** перенесена раскладка `v0.25.0` (`InstanceIconPicker`, `SegmentedControl`, `BulletDivider`, `ComboboxSnapshotToggle`) с сохранением `Bedrock`, `Horizon`, серверов и ядер `paper`/`purpur`/`folia`.
+- **Локализация (`ru-RU`):** добавлены русские переводы для новых элементов `v0.25.0` (`packages/ui/src/locales/ru-RU/index.json` +58 ключей, `apps/app-frontend/src/locales/ru-RU/index.json` +13 ключей в корректной схеме `{message}`).
+
+### Fixed
+- **Глобальные обводки `v0.25.0` (`packages/assets/styles/defaults.scss`, `reset.scss`, `liquid-glass.scss`):** возвращён базовый ресет `*, ::before, ::after { border: 0 solid transparent; }`, `img { border-style: solid; }` и `hr` из `code-0.25.0/packages/assets/styles/defaults.css`. Это исправило пропавшие рамки `1px solid var(--surface-5)` во всём лаунчере: поиск скинов, переключатель загрузчиков `TabFrame` при создании сборки, настройки, инпуты, кнопки и модальные окна. В режиме Liquid Glass убран стеклянный блик с прозрачного поля поиска (`group/input.!bg-transparent`).
+- **Галочка выбранного скина (`SkinButton.vue`):** заменён тусклый `invert` на явные `bg-contrast text-surface-1` с `stroke-width: 3` для чёткого контраста во всех темах.
+- **Акцентные цвета в выпадающих списках и сегмент-контролах (`Combobox.vue`, `SegmentedControl.vue`):** заменены захардкоженные зелёные классы (`text-green`, `bg-highlight-green`, `'green'`) на токены текущей темы (`brand` / `bg-brand-highlight`).
+- **Страницы проектов из поиска внутри сборки (`pages/project/Index.vue`, `ProjectIndex.vue`, `HorizonProject.vue`):** миграция `BrowseInstallHeader` и `SelectedProjectsFloatingBar` с устаревшего `:install-context` на `:target` / `:selection` (`v0.25.0`) — устранены ошибки `Cannot read properties of undefined (reading 'serverId' / 'projects')`.
+- **Вкладка `Quickplay` (`pages/instance/layout.vue`):** восстановлена подпись и иконка `PlayIcon` для не-Bedrock сборок (для Bedrock сохранены `Миры` и `Серверы`).
+- **Портирован фикс `Modrinth App v0.25.1` (`general-settings.vue`):** окно настроек сборки закрывается при её удалении (`closeModal?.()`).
+- **Автообновление и релизный манифест (`updater_impl.rs`, `.github/workflows/theseus-release.yml`):** добавлена нормализация префикса `v` и fallback на канонический URL `releases/download/v{version}/Bedringh_{version}_x64-setup.exe` при HTTP 404; workflow релиза теперь чекаутит сам тег `VERSION_TAG` и извлекает реальную секцию ченжлога из `CHANGELOG.md` вместо пустой заглушки.
+
 ## [0.0.50] - 2026-12-21
 
 ### Changed

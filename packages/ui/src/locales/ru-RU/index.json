@@ -8986,5 +8986,179 @@
   },
   "settings.billing.charges.status.upcoming": {
     "defaultMessage": "Предстоит"
+  },
+  "browse.change-display-mode": {
+    "defaultMessage": "Сменить вид"
+  },
+  "browse.results-per-page": {
+    "defaultMessage": "Результатов на странице"
+  },
+  "browse.results-per-page.current": {
+    "defaultMessage": "На странице: {count}"
+  },
+  "browse.sort.current": {
+    "defaultMessage": "Сортировка: {mode}"
+  },
+  "browse.project-types": {
+    "defaultMessage": "Типы проектов"
+  },
+  "browse.filters.advanced": {
+    "defaultMessage": "Расширенные"
+  },
+  "browse.filters.exclude": {
+    "defaultMessage": "Исключить {option}"
+  },
+  "browse.filters.hide-options": {
+    "defaultMessage": "Скрыть параметры {option}"
+  },
+  "browse.filters.more": {
+    "defaultMessage": "Ещё"
+  },
+  "browse.filters.remove": {
+    "defaultMessage": "Убрать {option}"
+  },
+  "browse.filters.show-options": {
+    "defaultMessage": "Показать параметры {option}"
+  },
+  "browse.filters.unlock": {
+    "defaultMessage": "Разблокировать"
+  },
+  "content.groups.delete-description": {
+    "defaultMessage": "Контент в «{name}» станет без группы. Ничего не будет удалено из сборки."
+  },
+  "content.groups.rename": {
+    "defaultMessage": "Переименовать группу"
+  },
+  "content.page-layout.add-content": {
+    "defaultMessage": "Добавить контент"
+  },
+  "content.page-layout.empty.browse-content": {
+    "defaultMessage": "Найти контент"
+  },
+  "content.page-layout.empty.browse-type": {
+    "defaultMessage": "Найти {contentType, select, mod {моды} plugin {плагины} resourcepack {наборы ресурсов} datapack {наборы данных} shader {шейдеры} other {контент}}"
+  },
+  "content.page-layout.empty.no-type-installed": {
+    "defaultMessage": "Нет установленных {contentType, select, mod {модов} plugin {плагинов} resourcepack {наборов ресурсов} datapack {наборов данных} shader {шейдеров} other {элементов}}"
+  },
+  "content.page-layout.empty.projects-hint": {
+    "defaultMessage": "Загрузите файлы или найдите контент, чтобы начать."
+  },
+  "content.page-layout.empty.type-hint": {
+    "defaultMessage": "Загрузите или найдите {contentType, select, mod {моды} plugin {плагины} resourcepack {наборы ресурсов} datapack {наборы данных} shader {шейдеры} other {контент}}, чтобы начать."
+  },
+  "content.page-layout.group-by.custom": {
+    "defaultMessage": "Свои группы"
+  },
+  "content.page-layout.group-by.environment": {
+    "defaultMessage": "Среда"
+  },
+  "content.page-layout.groups.empty": {
+    "defaultMessage": "Перетащите контент сюда, чтобы добавить в группу"
+  },
+  "content.page-layout.more-add-options": {
+    "defaultMessage": "Другие способы добавления"
+  },
+  "content.page-layout.search-placeholder": {
+    "defaultMessage": "Поиск по {count, number} {contentType}..."
+  },
+  "content.page-layout.sort.direction.alphabetical-ascending": {
+    "defaultMessage": "А–Я"
+  },
+  "content.page-layout.sort.direction.alphabetical-descending": {
+    "defaultMessage": "Я–А"
+  },
+  "content.page-layout.sort.direction.date-ascending": {
+    "defaultMessage": "Сначала старые"
+  },
+  "content.page-layout.sort.direction.date-descending": {
+    "defaultMessage": "Сначала новые"
+  },
+  "content.page-layout.sort.direction.label": {
+    "defaultMessage": "Направление сортировки"
+  },
+  "content.page-layout.sort.field.added": {
+    "defaultMessage": "Дата добавления"
+  },
+  "content.page-layout.sort.field.author": {
+    "defaultMessage": "Автор"
+  },
+  "content.page-layout.sort.field.updated": {
+    "defaultMessage": "Обновлён"
+  },
+  "content.page-layout.type-tabs.label": {
+    "defaultMessage": "Типы контента"
+  },
+  "grouping.collapse": {
+    "defaultMessage": "Свернуть группу"
+  },
+  "grouping.default-name": {
+    "defaultMessage": "Группа {number}"
+  },
+  "grouping.delete": {
+    "defaultMessage": "Удалить группу"
+  },
+  "grouping.expand": {
+    "defaultMessage": "Развернуть группу"
+  },
+  "grouping.group": {
+    "defaultMessage": "В группу"
+  },
+  "grouping.move-down": {
+    "defaultMessage": "Переместить группу ниже"
+  },
+  "grouping.move-up": {
+    "defaultMessage": "Переместить группу выше"
+  },
+  "grouping.new-group": {
+    "defaultMessage": "Новая группа"
+  },
+  "grouping.none": {
+    "defaultMessage": "Без групп"
+  },
+  "grouping.ungroup": {
+    "defaultMessage": "Убрать из группы"
+  },
+  "grouping.ungrouped": {
+    "defaultMessage": "Без группы"
+  },
+  "project.versions.sort.downloads": {
+    "defaultMessage": "Скачивания"
+  },
+  "project.versions.sort.published": {
+    "defaultMessage": "Дата публикации"
+  },
+  "search.filter.excluded_category": {
+    "defaultMessage": "{name} (исключено)"
+  },
+  "search.filter.locked.server": {
+    "defaultMessage": "Задано сервером"
+  },
+  "search.filter.locked.server-game-version.title": {
+    "defaultMessage": "Версия игры задана сервером"
+  },
+  "search.filter.locked.server-loader.title": {
+    "defaultMessage": "Загрузчик задан сервером"
+  },
+  "search.filter.locked.server.sync": {
+    "defaultMessage": "Синхронизировать с сервером"
+  },
+  "search.filter_type.disclosures": {
+    "defaultMessage": "Предупреждения"
+  },
+  "search.filter_type.file_types": {
+    "defaultMessage": "Дополнительные файлы"
+  },
+  "search.filter_type.license.osi_approved": {
+    "defaultMessage": "Лицензия OSI"
+  },
+  "search.filter_type.project_details": {
+    "defaultMessage": "Детали проекта"
+  },
+  "browse.translate-page": {
+    "defaultMessage": "Перевести страницу"
+  },
+  "browse.show-original": {
+    "defaultMessage": "Показать оригинал"
   }
 }

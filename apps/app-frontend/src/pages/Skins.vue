@@ -5,11 +5,14 @@ import {
 	ExcitedRinthbot,
 	EyeIcon,
 	LogInIcon,
+	PlusIcon,
 	RotateCounterClockwiseIcon,
+	SearchIcon,
 	ShirtIcon,
 	SpinnerIcon,
 } from '@modrinth/assets';
 import {
+	Button,
 	ButtonStyled,
 	commonMessages,
 	ConfirmModal,
@@ -17,6 +20,7 @@ import {
 	injectAuth,
 	injectModrinthClient,
 	injectNotificationManager,
+	Input,
 	SkinPreviewRenderer,
 	Toggle,
 	useVIntl,
@@ -220,7 +224,17 @@ const messages = defineMessages({
 		id: 'app.skins.sign-in.button',
 		defaultMessage: 'Sign In',
 	},
+	searchPlaceholder: {
+		id: 'app.skins.search-placeholder',
+		defaultMessage: 'Search skins',
+	},
+	addSkinButton: {
+		id: 'app.skins.add-button',
+		defaultMessage: 'Add skin',
+	},
 });
+
+const skinSearch = ref('');
 
 const editSkinModal = useTemplateRef('editSkinModal');
 const addSkinFileInput = useTemplateRef<HTMLInputElement>('addSkinFileInput');
@@ -1184,19 +1198,21 @@ await Promise.all([loadCapes(), loadSkins()]);
 		@proceed="deleteSkin"
 	/>
 
-	<div v-if="currentUser" class="skin-layout box-border min-h-full p-4">
-		<div class="sticky top-6 self-start p-2 pt-0">
-			<h1 class="m-0 text-2xl font-bold flex items-center gap-2">
-				{{ formatMessage(appMessages.skinSelectorLabel) }}
+	<div v-if="currentUser" class="skin-layout box-border grow p-6">
+		<div class="sticky top-6 self-start">
+			<div class="flex flex-wrap items-center gap-2">
+				<h1 class="m-0 whitespace-nowrap text-2xl font-semibold leading-8 text-contrast">
+					{{ formatMessage(appMessages.skinSelectorLabel) }}
+				</h1>
 				<span
 					v-if="currentUser?.access_token === 'null' || !currentUser?.access_token"
-					class="text-xs font-normal px-2.5 py-0.5 rounded-full bg-surface-3 text-secondary border border-solid border-surface-4"
+					class="shrink-0 rounded-full border border-solid border-surface-4 bg-surface-3 px-2 py-0.5 text-xs font-normal text-secondary"
 				>
 					Offline
 				</span>
-			</h1>
+			</div>
 			<div
-				class="ml-5 mt-4 flex h-[calc(80vh-1rem)] items-center justify-center max-[700px]:h-[calc(50vh-1rem)]"
+				class="ml-5 mt-3 flex h-[calc(80vh-1rem)] items-center justify-center max-[700px]:h-[calc(50vh-1rem)]"
 			>
 				<SkinPreviewRenderer
 					:texture-src="skinTexture || ''"
@@ -1227,13 +1243,15 @@ await Promise.all([loadCapes(), loadSkins()]);
 								class="skin-preview-actions flex w-full items-center justify-center gap-1.5"
 								:class="selectedSkinHasEarsFeatures ? 'flex-nowrap' : 'flex-wrap'"
 							>
-								<button
+								<Button
 									v-tooltip="
 										selectedSkinHasEarsFeatures
 											? formatMessage(commonMessages.resetButton)
 											: undefined
 									"
-									class="skin-preview-action-button flex h-10 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-[14px] border-0 bg-surface-4 px-4 py-2.5 text-base font-semibold leading-5 text-contrast shadow-md transition-[filter,transform] duration-200 enabled:hover:brightness-[--hover-brightness] enabled:focus-visible:brightness-[--hover-brightness] enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-5 [&>svg]:shrink-0"
+									type="base"
+									size="lg"
+									class="skin-preview-action-button"
 									:disabled="isApplyingSkin || isSkinManagementReadOnly"
 									:aria-label="formatMessage(commonMessages.resetButton)"
 									@click="resetSelectedSkin"
@@ -1242,12 +1260,15 @@ await Promise.all([loadCapes(), loadSkins()]);
 									<span class="skin-preview-action-label">
 										{{ formatMessage(commonMessages.resetButton) }}
 									</span>
-								</button>
-								<button
+								</Button>
+								<Button
 									v-tooltip="
 										selectedSkinHasEarsFeatures ? formatMessage(messages.applyButton) : undefined
 									"
-									class="skin-preview-action-button flex h-10 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-[14px] border-0 bg-brand px-4 py-2.5 text-base font-semibold leading-5 text-[rgba(0,0,0,0.9)] shadow-md transition-[filter,transform] duration-200 enabled:hover:brightness-[--hover-brightness] enabled:focus-visible:brightness-[--hover-brightness] enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-5 [&>svg]:shrink-0"
+									type="colored"
+									color="brand"
+									size="lg"
+									class="skin-preview-action-button"
 									:disabled="isApplyingSkin || isSkinManagementReadOnly"
 									:aria-label="formatMessage(messages.applyButton)"
 									@click="applySelectedSkin"
@@ -1257,17 +1278,18 @@ await Promise.all([loadCapes(), loadSkins()]);
 									<span class="skin-preview-action-label">
 										{{ formatMessage(messages.applyButton) }}
 									</span>
-								</button>
+								</Button>
 							</div>
-							<button
+							<Button
 								v-else
-								class="flex h-10 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-[14px] border-0 bg-surface-4 px-4 py-2.5 text-base font-semibold leading-5 shadow-md transition-[filter,transform] duration-200 enabled:hover:brightness-[--hover-brightness] enabled:focus-visible:brightness-[--hover-brightness] enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-5 [&>svg]:shrink-0"
+								type="base"
+								size="lg"
 								:disabled="!selectedSkin || isSkinManagementReadOnly"
 								@click="(e: MouseEvent) => selectedSkin && editSkinModal?.show(e, selectedSkin)"
 							>
 								<EditIcon />
 								{{ formatMessage(messages.editSkinButton) }}
-							</button>
+							</Button>
 
 							<div
 								v-if="selectedSkinHasEarsFeatures"
@@ -1344,7 +1366,33 @@ await Promise.all([loadCapes(), loadSkins()]);
 			</div>
 		</div>
 
-		<div class="pt-2">
+		<div class="flex flex-col gap-3">
+			<div class="flex w-full flex-row items-center justify-end gap-2">
+				<Input
+					v-model="skinSearch"
+					:icon="SearchIcon"
+					type="text"
+					autocomplete="off"
+					:spellcheck="false"
+					size="medium"
+					wrapper-class="w-full md:w-72 !bg-transparent !shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
+					input-class="!text-sm"
+					clearable
+					:clear-label="formatMessage(commonMessages.clearButton)"
+					:aria-label="formatMessage(messages.searchPlaceholder)"
+					:placeholder="formatMessage(messages.searchPlaceholder)"
+				/>
+				<Button
+					type="colored"
+					color="brand"
+					size="lg"
+					:disabled="isSkinManagementReadOnly"
+					@click="openAddSkinFileBrowser"
+				>
+					<PlusIcon aria-hidden="true" />
+					{{ formatMessage(messages.addSkinButton) }}
+				</Button>
+			</div>
 			<VirtualSkinSectionList
 				ref="skinSectionList"
 				:saved-skins="savedSkins"
@@ -1353,6 +1401,7 @@ await Promise.all([loadCapes(), loadSkins()]);
 				:is-skin-selected="isSkinSelected"
 				:is-skin-active="isSkinActive"
 				:is-add-skin-button-drag-active="isAddSkinButtonDragActive"
+				:search="skinSearch"
 				:read-only="isSkinManagementReadOnly"
 				@select="changeSkin"
 				@edit="(skin, event) => editSkinModal?.show(event, skin)"

@@ -141,9 +141,21 @@ async fn fetch_latest_github_release() -> Result<GitHubRelease> {
                 }
 
                 let asset_name = format!("Bedringh_{clean_ver}_x64-setup.exe");
-                let final_url = download_url.unwrap_or_else(|| {
-                    format!("https://github.com/{GITHUB_REPO}/releases/download/{tag}/{asset_name}")
-                });
+                let canonical_url = format!(
+                    "https://github.com/{GITHUB_REPO}/releases/download/{tag}/{asset_name}"
+                );
+                let final_url = download_url
+                    .map(|u| {
+                        // Safeguard against legacy updates.json generated without the 'v' tag prefix
+                        let unprefixed = format!("/releases/download/{clean_ver}/");
+                        let prefixed = format!("/releases/download/{tag}/");
+                        if u.contains(&unprefixed) {
+                            u.replace(&unprefixed, &prefixed)
+                        } else {
+                            u
+                        }
+                    })
+                    .unwrap_or(canonical_url);
 
                 tracing::info!(
                     "Fetched updates.json: version={}, url={}",
@@ -385,11 +397,24 @@ pub async fn enqueue_update_for_installation<R: Runtime>(
         .user_agent(launcher_user_agent())
         .build()?;
 
-    let response = client.get(&update.download_url).send().await?;
+    let canonical_url = format!(
+        "https://github.com/{GITHUB_REPO}/releases/download/v{}/Bedringh_{}_x64-setup.exe",
+        update.version, update.version
+    );
+    let mut response = client.get(&update.download_url).send().await?;
+    if !response.status().is_success() && update.download_url != canonical_url {
+        tracing::warn!(
+            "Primary update URL {} returned HTTP {}, retrying canonical URL {}",
+            update.download_url,
+            response.status(),
+            canonical_url
+        );
+        response = client.get(&canonical_url).send().await?;
+    }
     if !response.status().is_success() {
         return Err(theseus::Error::from(theseus::ErrorKind::OtherError(format!(
             "Failed to download update from {}: HTTP {}",
-            update.download_url,
+            response.url(),
             response.status()
         )))
         .into());

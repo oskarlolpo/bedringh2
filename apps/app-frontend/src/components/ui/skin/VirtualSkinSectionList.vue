@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { DropdownIcon, EditIcon, PlusIcon, UnknownIcon } from '@modrinth/assets'
+import { DropdownIcon, EditIcon, PlusIcon, TrashIcon, UnknownIcon } from '@modrinth/assets'
 import {
 	Accordion,
+	Button,
 	ButtonStyled,
 	commonMessages,
 	defineMessages,
+	IconButton,
 	SkinButton,
 	SkinLikeTextButton,
 	useScrollViewport,
@@ -83,6 +85,7 @@ const props = defineProps<{
 	isSkinSelected: (skin: Skin) => boolean
 	isSkinActive: (skin: Skin) => boolean
 	isAddSkinButtonDragActive: boolean
+	search?: string
 	readOnly?: boolean
 }>()
 
@@ -140,26 +143,40 @@ const cardHeight = computed(
 	() => (cardWidth.value * SKIN_CARD_ASPECT_HEIGHT) / SKIN_CARD_ASPECT_WIDTH,
 )
 
-const sections = computed<SkinSection[]>(() => [
-	{
-		key: 'saved-skins',
-		title: formatMessage(messages.savedSkinsSection),
-		kind: 'saved',
-		skins: props.savedSkins,
-	},
-	...props.defaultSkinSections.map((section) => ({
-		key: defaultSkinSectionKey(section.title),
-		title: section.title,
-		kind: 'default' as const,
-		infoTooltip: section.infoTooltip,
-		skins: section.skins,
-	})),
-])
+const normalizedSearch = computed(() => props.search?.trim().toLowerCase() ?? '')
+
+const sections = computed<SkinSection[]>(() =>
+	[
+		{
+			key: 'saved-skins',
+			title: formatMessage(messages.savedSkinsSection),
+			kind: 'saved' as const,
+			skins: props.savedSkins,
+		},
+		...props.defaultSkinSections.map((section) => ({
+			key: defaultSkinSectionKey(section.title),
+			title: section.title,
+			kind: 'default' as const,
+			infoTooltip: section.infoTooltip,
+			skins: section.skins,
+		})),
+	]
+		.map((section) => ({ ...section, skins: filterSectionSkins(section) }))
+		.filter((section) => section.skins.length > 0),
+)
+
+const visibleSavedSkins = computed(
+	() => sections.value.find((section) => section.kind === 'saved')?.skins ?? [],
+)
 
 const draggableSavedSkins = ref<Skin[]>([])
 const isDraggingSavedSkin = ref(false)
-const canReorderSavedSkins = computed(() => draggableSavedSkins.value.length > 1)
-const fixedSavedSkins = computed(() => props.savedSkins.filter((skin) => !canDragSavedSkin(skin)))
+const canReorderSavedSkins = computed(
+	() => !normalizedSearch.value && draggableSavedSkins.value.length > 1,
+)
+const fixedSavedSkins = computed(() =>
+	visibleSavedSkins.value.filter((skin) => !canDragSavedSkin(skin)),
+)
 
 const sectionLayouts = computed(() => {
 	const layouts: Array<{ section: SkinSection; top: number; height: number; index: number }> = []
@@ -218,7 +235,7 @@ watch(
 )
 
 watch(
-	() => props.savedSkins,
+	visibleSavedSkins,
 	(nextSkins) => {
 		if (isDraggingSavedSkin.value) {
 			return
@@ -268,6 +285,19 @@ onUnmounted(() => {
 		window.cancelAnimationFrame(enableLayoutTransitionsFrame)
 	}
 })
+
+function filterSectionSkins(section: Omit<SkinSection, 'key'>) {
+	const search = normalizedSearch.value
+
+	if (!search || section.title.toLowerCase().includes(search)) {
+		return section.skins
+	}
+
+	return section.skins.filter((skin) => {
+		const name = (skin as { name?: string | null }).name
+		return Boolean(name?.toLowerCase().includes(search))
+	})
+}
 
 function defaultSkinSectionKey(title: string) {
 	return `default-skins-${title}`
@@ -334,7 +364,7 @@ function getSectionHeightEstimate(section: SkinSection, index: number) {
 		return spacing + SKIN_SECTION_HEADER_HEIGHT
 	}
 
-	const cardCount = section.kind === 'saved' ? section.skins.length + 1 : section.skins.length
+	const cardCount = section.skins.length
 	const rowCount = Math.ceil(cardCount / columnCount.value)
 	const gridHeight = rowCount * cardHeight.value + Math.max(0, rowCount - 1) * SKIN_GRID_GAP
 
@@ -428,27 +458,6 @@ defineExpose({ getAddSkinButtonElement })
 					@start="onSavedSkinDragStart"
 					@end="onSavedSkinDragEnd"
 				>
-					<template #header>
-						<SkinLikeTextButton
-							ref="addSkinButton"
-							class="aspect-[31/40] w-full min-w-0 box-border rounded-[20px]"
-							dropzone
-							:disabled="readOnly"
-							:drag-active="!readOnly && isAddSkinButtonDragActive"
-							@click="emit('add-skin')"
-							@dragenter="emit('add-skin-dragenter', $event)"
-							@dragover="emit('add-skin-dragover', $event)"
-							@dragleave="emit('add-skin-dragleave', $event)"
-							@drop="emit('add-skin-drop', $event)"
-						>
-							<template #icon>
-								<PlusIcon class="size-8" />
-							</template>
-							{{ formatMessage(messages.addSkinButton) }}
-							<template #subtitle>{{ formatMessage(messages.dragAndDropSubtitle) }}</template>
-						</SkinLikeTextButton>
-					</template>
-
 					<template #item="{ element: skin }">
 						<div
 							:key="savedSkinKey(skin)"
@@ -464,15 +473,26 @@ defineExpose({ getAddSkinButtonElement })
 								@select="emit('select', skin)"
 							>
 							<template v-if="!readOnly" #overlay-buttons>
-								<ButtonStyled color="brand">
-									<button
-										:aria-label="formatMessage(messages.editSkinButton)"
-										class="pointer-events-auto"
-										@click.stop="(event: MouseEvent) => emit('edit', skin, event)"
-									>
-										<EditIcon /> {{ formatMessage(commonMessages.editButton) }}
-									</button>
-								</ButtonStyled>
+								<Button
+									type="colored"
+									color="brand"
+									:aria-label="formatMessage(messages.editSkinButton)"
+									class="pointer-events-auto"
+									@click.stop="(event: MouseEvent) => emit('edit', skin, event)"
+								>
+									<EditIcon /> {{ formatMessage(commonMessages.editButton) }}
+								</Button>
+								<IconButton
+									v-show="!skin.is_equipped"
+									v-tooltip="formatMessage(messages.deleteSkinButton)"
+									type="colored"
+									color="red"
+									:label="formatMessage(messages.deleteSkinButton)"
+									class="!rounded-[100%] pointer-events-auto"
+									@click.stop="emit('delete', skin)"
+								>
+									<TrashIcon />
+								</IconButton>
 							</template>
 							</SkinButton>
 						</div>
@@ -494,15 +514,26 @@ defineExpose({ getAddSkinButtonElement })
 								@select="emit('select', skin)"
 							>
 							<template v-if="!readOnly" #overlay-buttons>
-								<ButtonStyled color="brand">
-									<button
-										:aria-label="formatMessage(messages.editSkinButton)"
-										class="pointer-events-auto"
-										@click.stop="(event: MouseEvent) => emit('edit', skin, event)"
-									>
-										<EditIcon /> {{ formatMessage(commonMessages.editButton) }}
-									</button>
-								</ButtonStyled>
+								<Button
+									type="colored"
+									color="brand"
+									:aria-label="formatMessage(messages.editSkinButton)"
+									class="pointer-events-auto"
+									@click.stop="(event: MouseEvent) => emit('edit', skin, event)"
+								>
+									<EditIcon /> {{ formatMessage(commonMessages.editButton) }}
+								</Button>
+								<IconButton
+									v-show="!skin.is_equipped"
+									v-tooltip="formatMessage(messages.deleteSkinButton)"
+									type="colored"
+									color="red"
+									:label="formatMessage(messages.deleteSkinButton)"
+									class="!rounded-[100%] pointer-events-auto"
+									@click.stop="emit('delete', skin)"
+								>
+									<TrashIcon />
+								</IconButton>
 							</template>
 							</SkinButton>
 						</div>
@@ -526,15 +557,15 @@ defineExpose({ getAddSkinButtonElement })
 						@select="emit('select', skin)"
 					>
 						<template #overlay-buttons>
-							<ButtonStyled color="brand">
-								<button
-									:aria-label="formatMessage(messages.editSkinButton)"
-									class="pointer-events-auto"
-									@click.stop="(event: MouseEvent) => emit('edit', skin, event)"
-								>
-									<EditIcon /> {{ formatMessage(commonMessages.editButton) }}
-								</button>
-							</ButtonStyled>
+							<Button
+								type="colored"
+								color="brand"
+								:aria-label="formatMessage(messages.editSkinButton)"
+								class="pointer-events-auto"
+								@click.stop="(event: MouseEvent) => emit('edit', skin, event)"
+							>
+								<EditIcon /> {{ formatMessage(commonMessages.editButton) }}
+							</Button>
 						</template>
 					</SkinButton>
 				</div>

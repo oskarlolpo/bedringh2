@@ -47,46 +47,12 @@
 		</Teleport>
 		<div class="flex flex-col gap-4 p-6">
 			<div
-				v-if="projectInstallContext"
+				v-if="projectInstallTarget"
 				class="sticky top-0 z-20 -mx-6 -mt-6 rounded-tl-[--radius-xl] border-0 border-b border-solid bg-surface-1 px-3 py-4 border-surface-5"
 			>
-				<BrowseInstallHeader :install-context="projectInstallContext">
-					<template #actions>
-						<ButtonStyled circular size="large" :color="isTranslated ? 'brand' : 'surface'">
-							<button
-								v-tooltip="isTranslated ? 'Показать оригинал' : 'Перевести на русский'"
-								:aria-label="isTranslated ? 'Показать оригинал' : 'Перевести на русский'"
-								@click="handleToggleTranslation"
-							>
-								<SpinnerIcon v-if="isTranslating" class="animate-spin text-lg" />
-								<svg
-									v-else
-									xmlns="http://www.w3.org/2000/svg"
-									width="20"
-									height="20"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									class="icon icon-tabler icons-tabler-outline icon-tabler-language-hiragana"
-								>
-									<path stroke="none" d="M0 0h24v24H0z" fill="none" />
-									<path d="M4 5h7" />
-									<path d="M7 4c0 4.846 0 7 .5 8" />
-									<path
-										d="M10 8.5c0 2.286 -2 4.5 -3.5 4.5s-2.5 -1.135 -2.5 -2c0 -2 1 -3 3 -3s5 .57 5 2.857c0 1.524 -.667 2.571 -2 3.143"
-									/>
-									<path d="M12 20l4 -9l4 9" />
-									<path d="M19.1 18h-6.2" />
-								</svg>
-							</button>
-						</ButtonStyled>
-					</template>
-				</BrowseInstallHeader>
+				<BrowseInstallHeader :target="projectInstallTarget" :selection="projectInstallSelection" />
 			</div>
-			<InstanceIndicator v-if="instance && !projectInstallContext" :instance="instance" />
+			<InstanceIndicator v-if="instance && !projectInstallTarget" :instance="instance" />
 			<template v-if="data">
 				<Teleport
 					v-if="themeStore.featureFlags.project_background"
@@ -298,8 +264,8 @@
 			<template v-else> Project data couldn't not be loaded. </template>
 		</div>
 		<SelectedProjectsFloatingBar
-			v-if="projectInstallContext"
-			:install-context="projectInstallContext"
+			v-if="projectInstallSelection"
+			:selection="projectInstallSelection"
 		/>
 		<ContextMenu ref="options" @option-clicked="handleOptionsClick">
 			<template #install>
@@ -648,6 +614,36 @@ const projectInstallContext = computed(() => {
 	}
 
 	return null
+})
+
+const projectInstallTarget = computed(() => {
+	const ctx = projectInstallContext.value
+	if (!ctx) return null
+	return {
+		name: ctx.name,
+		iconSrc: ctx.iconSrc,
+		isMedal: ctx.isMedal,
+		serverId: ctx.serverId ?? null,
+		gameVersion: ctx.gameVersion ?? null,
+		loader: ctx.loader ?? null,
+		heading: ctx.heading,
+		back: {
+			to: ctx.backUrl,
+			label: ctx.backLabel,
+		},
+	}
+})
+
+const projectInstallSelection = computed(() => {
+	const ctx = projectInstallContext.value
+	if (!ctx || !ctx.serverId) return null
+	return {
+		projects: computed(() => serverInstallContent.selectedServerInstallProjects.value ?? []),
+		installing: computed(() => Boolean(serverInstallContent.isInstallingQueuedServerInstalls.value)),
+		clear: serverInstallContent.clearQueuedServerInstalls,
+		installAndBack: serverInstallContent.installQueuedServerInstallsAndBack,
+		discardAndBack: serverInstallContent.discardQueuedServerInstallsAndBack,
+	}
 })
 
 const serverProjectInstallContext = computed(
