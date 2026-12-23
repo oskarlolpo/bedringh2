@@ -23,7 +23,7 @@ jobs:
     env:
       VERSION_TAG: ${{ github.event.workflow_run.head_branch }}
       WINDOWS_X64_BUNDLE_ARTIFACT_NAME: App bundle (x86_64-pc-windows-msvc)
-      LAUNCHER_FILES_BUCKET_BASE_URL: https://github.com/oskarlolpo/bedringh2/releases/download
+      LAUNCHER_FILES_BUCKET_BASE_URL: https://github.com/oskarlolpo/bedrinth/releases/download
 
     steps:
       - name: Check out code
@@ -72,7 +72,7 @@ jobs:
               if m:
                   text = m.group(1).strip()
           with open("release-notes.md", "w", encoding="utf-8") as f:
-              f.write((text or f"Bedringh {os.environ['VERSION']}") + "\n")
+              f.write((text or f"Bedrinth {os.environ['VERSION']}") + "\n")
           PY
           cat release-notes.md
 
@@ -97,8 +97,8 @@ jobs:
             "platforms": {
               "windows-x86_64": {
                 "signature": $windowsX64UpdateArtifactSignature,
-                "url": @uri "${{ env.LAUNCHER_FILES_BUCKET_BASE_URL }}/\($releaseTag)/\("Bedringh_" + $versionTag + "_x64-setup.exe")",
-                "install_urls": [@uri "${{ env.LAUNCHER_FILES_BUCKET_BASE_URL }}/\($releaseTag)/\("Bedringh_" + $versionTag + "_x64-setup.exe")"]
+                "url": @uri "${{ env.LAUNCHER_FILES_BUCKET_BASE_URL }}/\($releaseTag)/\("Bedrinth_" + $versionTag + "_x64-setup.exe")",
+                "install_urls": [@uri "${{ env.LAUNCHER_FILES_BUCKET_BASE_URL }}/\($releaseTag)/\("Bedrinth_" + $versionTag + "_x64-setup.exe")"]
               }
             }
           }' > updates.json
@@ -122,6 +122,6 @@ jobs:
           gh release delete "$VERSION_TAG" --cleanup-tag=false -y || true
 
           gh release create "$VERSION_TAG" \
-            --title "Bedringh ${VERSION}" \
+            --title "Bedrinth ${VERSION}" \
             --notes-file release-notes.md \
             "$EXE_FILE" updates.json
